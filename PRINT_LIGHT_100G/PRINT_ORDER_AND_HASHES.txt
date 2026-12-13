@@ -1,0 +1,43 @@
+DFIS 26MSDFR022 - lightweight enclosure print order
+Generated from hardware/light_stl; regenerate with python hardware/package_print.py
+
+SHA-256 below identifies this exact distributed file. OpenSCAD does not emit a stable
+facet order, so a re-export of identical geometry hashes differently; compare volume
+and topology (lightweight_enclosure_checks.py), not hashes, when regenerating.
+
+Slice at nominal scale in PLA, or run the ABS shrinkage procedure first:
+  ABS: print shrink_coupon, measure X/Y/Z, scale every part by nominal/measured,
+       then re-slice. See hardware/ABS_PRINT_GUIDE.md.
+
+DO NOT PRINT base.stl YET: the documented keypad is a 4x4 membrane pad, rotated,
+and the 70 x 32 mm opening is an assumption. The service deck also sits 0.30 mm
+behind that opening, so an inserted body cannot enter. Measure the pad, then choose
+the mounting method; external mounting with a ribbon slot in the upper band avoids the
+deck. See hardware/INTERFACE_AUDIT.md F1 and hardware/MEASUREMENT_TABLE.md rows 1-6.
+
+Orca-sliced mass (not a weighed print):
+  PLA trial (2 walls, 5% gyroid): 74.96 g
+  ABS abs_functional (4 walls, 25% gyroid): 66.28 g
+
+Print order, quantity, mass and SHA-256:
+
+shrink_coupon   x1
+  sha256 2caa7d02709fa1b2c73c856138af8ccf2ff0294c5647d68b7dafc24cc072d765
+fit_coupon      x1
+  sha256 addc692d242c4000f2a0e5451b64ea1596577cb07ebbed43d44ebdf2478a7bb0
+base            x1  PLA 32.87 g | ABS 29.09 g
+  sha256 d1d1e43ed40d258a8d4cfe2e99b9cb176ad563402a4f519aba66ceac643516f3
+outer_lid       x1  PLA 21.65 g | ABS 20.16 g
+  sha256 1544b043052131d30c1873c91132757d698a9084beb5d47546fc08d476181759
+service_deck    x1  PLA 9.23 g | ABS 7.22 g
+  sha256 e56fe9e8e907885c39a6870383b46481333cce843af01f07c914c37542a78220
+service_cover   x1  PLA 6.91 g | ABS 6.43 g
+  sha256 82594d327e8757cb5e1b0c2cf5f264550899b2512f1a2dc52148c4e63bcf8bf1
+evidence_tray   x1  PLA 3.54 g | ABS 2.74 g
+  sha256 8edb82027c55c32253b21720ad5033a50da4d855c9df38bf1c8e9094caae5a10
+twist_latch     x2  PLA 0.76 g | ABS 0.64 g
+  sha256 c3162be0c612915d5913f4777fa6c4d6d91b816f0127dbcabc896c488b5be86f
+
+Latch note: twist_latch.stl is printed twice; both latches are identical.
+Coupons are test parts and are excluded from the enclosure mass totals.
+Physical fit, bayonet torque and printed mass remain UNVERIFIED until measured.

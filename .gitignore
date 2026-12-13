@@ -1,0 +1,18 @@
+# Build and cache artifacts
+.pio/
+**/__pycache__/
+*.pyc
+
+# Logs and local diagnostic output
+*.log
+hardware/_probe.py
+
+# Local credentials (commit secrets.example.h instead)
+firmware/include/secrets.h
+
+# Archived/superseded designs are not part of the submission
+archive/
+
+# Machine-specific Orca output contains absolute local paths
+hardware/*_slice_results.json
+hardware/orca_lightweight/

@@ -1,0 +1,24 @@
+﻿26MSDFR022 PRINT-READY STL PACKAGE
+Generated from hardware/custody_vault_snap.scad
+
+PRINT ORDER
+1. fit_coupon.stl - PRINT FIRST. Test swivel bore, snap fit, PCB entry relief and roller-switch platform.
+2. base.stl, outer_lid.stl, service_deck.stl, service_cover.stl, evidence_tray.stl, twist_latch.stl.
+
+GEOMETRY VALIDATION
+All seven meshes: degenerate=0, nonmanifold_edges=0, positive signed volume.
+
+SHA-256 MANIFEST
+base.stl  a5f4eac14f6f7b824a8cffc855d58e6e2c4118a9d45fbded275a29a9b89275c1  163762 bytes
+evidence_tray.stl  bb8849caa9fc215fa1018db6816377872fbdce1e5fc3525e628ed0964fdc09c3  5461 bytes
+fit_coupon.stl  e1a812c7cdc561f6f8ed278bc95c04e40ec7d0d5e06bc92c15c434ed85864525  84303 bytes
+outer_lid.stl  c2dd99d95b5d2f772d5f121e5267257e179a8901014115d1fbffbd87a89916f0  55489 bytes
+service_cover.stl  7767cf12393f4bf5f4052c229dc87b38532e01cd1cb5de0badcad13280ffcd70  6248 bytes
+service_deck.stl  8baffc5584c7655d04c02ae293e6ef7809fd819707b8e841b2d330144f5c0181  72459 bytes
+twist_latch.stl  869764bb6227a2c4bedf857bfb8c5345fa7ea08588ccee900fa1c8a28dee5be4  31348 bytes
+
+NOTES
+- Mesh validity does not guarantee printer fit or clip strength.
+- Follow hardware/snap_fit_checks.py clearances and adjust only after coupon results.
+- Power off while wiring; do not fit CR2032 until the ZS-042 charging circuit is checked.
+- SD module in the photograph is HW-125 style: VCC input 5 V, ESP-side logic 3.3 V.
