@@ -48,6 +48,10 @@ constexpr uint8_t MPU_REG_ACCEL_XOUT_H = 0x3B;
 constexpr uint8_t MPU_REG_PWR_MGMT_1 = 0x6B;
 constexpr uint8_t MPU_REG_WHO_AM_I = 0x75;
 constexpr uint8_t MPU_WHO_AM_I_VALUE = 0x68;
+// Measured on the fitted module 14 Dec 2026: ACK at 0x69 but WHO_AM_I=0x74.
+// This is NOT an MPU6050 identity. It is allowed only as a register-compatible
+// clone candidate and is logged as unverified; every other unexpected ID faults.
+constexpr uint8_t MPU_MEASURED_CLONE_ID = 0x74;
 constexpr float MPU_LSB_PER_G = 16384.0f;
 constexpr uint32_t MPU_POLL_MS = 50;
 // PROVISIONAL motion detector. The older ADXL345 threshold was not measured on
@@ -444,12 +448,23 @@ bool i2cRead(uint8_t address, uint8_t reg, uint8_t* buffer, uint8_t length) {
 
 bool setupMpu() {
   uint8_t who = 0;
-  if (!i2cRead(MPU_ADDR, MPU_REG_WHO_AM_I, &who, 1) || who != MPU_WHO_AM_I_VALUE) {
+  if (!i2cRead(MPU_ADDR, MPU_REG_WHO_AM_I, &who, 1)) {
     // 0x69 requires AD0 tied to 3.3 V. Do not silently fall back to 0x68:
     // that is the DS3231 address and would create an unverifiable bus conflict.
     mpuHealthy = false;
     enterLogFault("MPU6050_NOT_AT_0x69_CHECK_AD0");
     return false;
+  }
+  if (who != MPU_WHO_AM_I_VALUE) {
+    if (who != MPU_MEASURED_CLONE_ID) {
+      mpuHealthy = false;
+      enterLogFault("MPU_UNEXPECTED_WHO_AM_I");
+      return false;
+    }
+    // Continue with the MPU6050 register map, but never record this clone as a
+    // verified MPU6050. pollMpu() will still fault if acceleration reads fail.
+    Serial.printf("MPU_ID_UNVERIFIED=0x%02X\n", who);
+    logSimple("MPU_ID_UNVERIFIED_0x74");
   }
   i2cWrite(MPU_ADDR, MPU_REG_PWR_MGMT_1, 0x80); // device reset
   delay(100);

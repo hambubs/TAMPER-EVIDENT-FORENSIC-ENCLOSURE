@@ -1,5 +1,25 @@
 # One-module-at-a-time bring-up — do this in order
 
+## Use the staged programs in `diagnostics/`
+
+Each stage is a separate uploadable program; unrelated GPIOs remain inputs. From `diagnostics/`:
+
+```powershell
+python upload_stage.py 1 --port COM6   # MPU6050 first
+python upload_stage.py 2 --port COM6   # then RTC
+python upload_stage.py 3 --port COM6   # then LDR
+python upload_stage.py 4 --port COM6   # then reed
+python upload_stage.py 5 --port COM6   # then switch chain
+python upload_stage.py 6 --port COM6   # then keypad
+python upload_stage.py 7 --port COM6   # then LEDs with 330R resistors
+python upload_stage.py 8 --port COM6   # then SD after confirming VCC
+```
+
+See `diagnostics/README.md` for exact wiring and pass evidence. Power off before every wiring
+change. The fitted MPU returned ID `0x74`, so exact chip identity remains UNVERIFIED until its
+acceleration response is checked. The older recovery-only procedure below is retained for the
+bare-board GPIO test; do not use its `AUTO` command with modules attached.
+
 Recovery firmware is now flashed on COM6. It boots with every project GPIO as an input.
 Verified 14 Dec 2026: `CHIP=ESP32-S3 REV=2`, `FLASH_BYTES=16777216`,
 `PSRAM_BYTES=8388608`, `SCAN FOUND=0`, stable heartbeat. Read-only `INPUTS` measured

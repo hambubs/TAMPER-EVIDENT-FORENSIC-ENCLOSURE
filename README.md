@@ -20,6 +20,7 @@ Parametric screwless enclosure, ESP32-S3 firmware, offline verifier, two-breadbo
 - `hardware/lightweight_enclosure_checks.py` — lightweight volume budget, manifold/degenerate checks and zero-triangle collision acceptance.
 - `hardware/snap_fit_checks.py` — historical snap-design layout and tolerance checks.
 - `hardware/verify_stl.py` — mesh degeneracy, manifold, bounds and signed-volume validator.
+- `diagnostics/` - eight separate upload-and-test programs for MPU6050, RTC, LDR, reed, switch chain, keypad, LEDs and SD; each leaves unrelated GPIOs as inputs.
 - `firmware/` — PlatformIO ESP32-S3 firmware.
 - `verify/verify.py` — independent SHA-256/HMAC/sequence/anchor verifier.
 - `verify/test_verify.py` — adversarial verifier tests.

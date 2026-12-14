@@ -103,7 +103,12 @@ void checkMpu() {
     return;
   }
   Serial.printf("MPU6050_WHO_AM_I=0x%02X EXPECT=0x68\n", who);
-  if (who != 0x68) return;
+  if (who != 0x68) {
+    // The fitted module answered 0x74 on 14 Dec 2026. That is NOT a genuine
+    // MPU6050 identity. Do not call it one: test register-level compatibility
+    // and leave the chip's exact identity UNVERIFIED.
+    Serial.println("MPU6050=ID_MISMATCH_EXACT_CHIP_UNVERIFIED; testing register compatibility");
+  }
   i2cWrite(0x69, 0x6B, 0x01);  // wake, PLL X gyro
   i2cWrite(0x69, 0x1A, 0x03);  // DLPF 42 Hz
   i2cWrite(0x69, 0x19, 0x09);  // 100 Hz sample rate
@@ -117,7 +122,7 @@ void checkMpu() {
   int16_t ax = (int16_t)((raw[0] << 8) | raw[1]);
   int16_t ay = (int16_t)((raw[2] << 8) | raw[3]);
   int16_t az = (int16_t)((raw[4] << 8) | raw[5]);
-  Serial.printf("MPU6050=PASS ACCEL_MG=%ld,%ld,%ld\n",
+  Serial.printf("MPU6050=REGISTER_READ_OK ID=0x%02X ACCEL_MG=%ld,%ld,%ld\n", who,
                 lround(ax * 1000.0f / 16384.0f),
                 lround(ay * 1000.0f / 16384.0f),
                 lround(az * 1000.0f / 16384.0f));
