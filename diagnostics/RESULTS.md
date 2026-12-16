@@ -101,7 +101,9 @@ LDR_MV=876 FLOOR=865 PEAK=876 SPAN=11 LIGHT=DARK
 CUSTODY_RTC_TIME=2000-01-01 00:01:27 VALID=1 MOTION=STABLE LIGHT=DARK
 ```
 
-Result: **LDR is connected and analog reads are stable, but Stage 3 is not yet PASS.** The recorded
-window had only an 11 mV span while simply idle, so `LDR_STATUS=RESPONSIVE` was not observed. The
-required live test is still: cover and uncover the LDR and record a span exceeding 200 mV.
-No final LDR thresholds may be stored from this capture.
+Result: **STAGE 3 PASS.** The LDR responded from a dark floor near 1518–1620 mV to a bright peak
+near 2997 mV, giving a observed span of 1401–1479 mV, well above the required 200 mV.
+`LDR_STATUS=RESPONSIVE` was printed. RTC stayed valid at `0x68`, the MPU stayed readable at `0x69`,
+and `MOTION_CLASS` changed during handling, so the cumulative behavior worked.
+This is a span/response test only; final threshold values must still be recorded in the enclosure
+position.
