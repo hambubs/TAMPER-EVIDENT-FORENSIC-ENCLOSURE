@@ -2,7 +2,10 @@
 
 ## Use the staged programs in `diagnostics/`
 
-Each stage is a separate uploadable program; unrelated GPIOs remain inputs. From `diagnostics/`:
+Each stage is a cumulative uploadable program: it re-checks the accepted parts and adds the next
+part so the final enclosure behaviour is built incrementally. For debug bring-up, the RTC is on a
+separate I2C bus (`SDA=GPIO1`, `SCL=GPIO3`) while the MPU stays on `SDA=GPIO8`, `SCL=GPIO9`.
+Unrelated GPIOs remain inputs. From `diagnostics/`:
 
 ```powershell
 python upload_stage.py 1 --port COM6   # MPU6050 first
@@ -62,12 +65,14 @@ Power off. Connect only:
 - [ ] Tilt the board and rerun `MPU`: the three acceleration values must change smoothly. One axis
   near +1000 mg or -1000 mg at rest is normal gravity, not a fault.
 
-## Step 2 — add DS3231 RTC
+## Step 2 — add DS3231 RTC on the debug-only second I2C bus
 
-Power off. Add `VCC→3V3`, `GND`, `SDA→GPIO8`, `SCL→GPIO9`; no coin cell yet.
+Power off. Keep the MPU on GPIO8/GPIO9. Rewire the RTC to:
+`VCC→3V3`, `GND`, `SDA→GPIO1`, `SCL→GPIO3`; `SQW/32K/BAT` open, no coin cell yet.
 
-- [ ] `SCAN` → exactly `0x68` (RTC) and `0x69` (MPU). Any other result: stop.
-- [ ] `MPU` still passes, proving the RTC is not conflicting with the accelerometer.
+- [ ] `MPU_BUS_FOUND=0x69` and `RTC_BUS_FOUND=0x68`. Any other result: stop.
+- [ ] `RTC_STATUS=ACK_AT_0x68` and a valid `CUSTODY_RTC_TIME`.
+- [ ] `MPU` still streams acceleration, and `MOTION_CLASS` changes when the unit is handled.
 
 ## Step 3 — add microSD
 

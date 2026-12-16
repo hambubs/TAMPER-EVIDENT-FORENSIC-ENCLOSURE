@@ -43,9 +43,9 @@ Internal mounting is currently impossible: the deck leaves 0.30 mm of insertion 
 | # | Item | Current assumption | Measured (mm) | Pass rule |
 |---:|---|---:|---:|---|
 | 14 | Reed length × diameter | 16 × 3.0 | × | fits 16.4 × 3.4 pocket |
-| 15 | Magnet L × W × H | 12 × 7 × 3 | × × | fits 12 × 7 × 3 pocket |
+| 15 | Magnet L × W × H | 20 × 5 × 2 | ✓ ✓ | fits 5.6 × 20.6 × 2.2 pocket |
 | 16 | Largest gap at which the reed still closes | — | | ≥ 0.74 (service) |
-| 17 | Switch body L × W × H | 21 × 11 × 8 | × × | fits 21.4 × 11.4 × 8 pocket |
+| 17 | Switch body L × W × H / pin length | 21 × 6 × 10 / 3 | ✓ body | fits 21.6 × 6.6 × 10 body; 3 mm pins pass through plate |
 | 18 | Lever travel: released / actuated height | — | / | actuates before tray bottoms out |
 
 Test 16 with the actual reed and magnet, not a datasheet. Test 18 by pressing the lever with

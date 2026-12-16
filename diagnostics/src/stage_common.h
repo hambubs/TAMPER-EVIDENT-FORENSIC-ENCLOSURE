@@ -6,6 +6,14 @@
 // COM6 is the CH343 USB-UART bridge, not the ESP32 native USB CDC port.
 #define Serial Serial0
 
+// MPU stays on the primary I2C bus. The RTC is moved to a SECOND hardware I2C
+// bus on free debug-only pins so bus problems are isolated during bring-up.
+// GPIO3 is not used by any current final-enclosure signal; GPIO1 was free.
+constexpr uint8_t PIN_MPU_SDA = 8;
+constexpr uint8_t PIN_MPU_SCL = 9;
+constexpr uint8_t PIN_RTC_SDA = 1;
+constexpr uint8_t PIN_RTC_SCL = 3;
+
 constexpr uint8_t PIN_GREEN = 4;
 constexpr uint8_t PIN_REED = 5;
 constexpr uint8_t PIN_LDR = 6;
@@ -32,7 +40,8 @@ void stageBoot(const char* stageName, const char* wiring) {
   Serial.setTimeout(20);
   delay(1200);
   allProjectPinsInput();
-  Wire.begin(PIN_SDA, PIN_SCL);
+  Wire.begin(PIN_MPU_SDA, PIN_MPU_SCL);
+  Wire1.begin(PIN_RTC_SDA, PIN_RTC_SCL);
   Serial.printf("\n%s\n%s\n", stageName, wiring);
   Serial.printf("CHIP=%s REV=%d FLASH=%lu PSRAM=%lu\n",
                 ESP.getChipModel(), ESP.getChipRevision(),
@@ -68,6 +77,33 @@ bool i2cRead(uint8_t address, uint8_t reg, uint8_t* data, uint8_t length) {
   if (Wire.requestFrom((int)address, (int)length) != length) return false;
   for (uint8_t i = 0; i < length; ++i) data[i] = Wire.read();
   return true;
+}
+
+bool i2cReadOn(TwoWire& bus, uint8_t address, uint8_t reg,
+               uint8_t* data, uint8_t length) {
+  bus.beginTransmission(address);
+  bus.write(reg);
+  if (bus.endTransmission(false) != 0) return false;
+  if (bus.requestFrom((int)address, (int)length) != length) return false;
+  for (uint8_t i = 0; i < length; ++i) data[i] = bus.read();
+  return true;
+}
+
+void scanBusAddresses(TwoWire& bus, const char* busName, const char* expectedNote) {
+  unsigned found = 0;
+  for (uint8_t address = 1; address < 127; ++address) {
+    bus.beginTransmission(address);
+    if (bus.endTransmission() == 0) {
+      Serial.printf("%s_FOUND=0x%02X\n", busName, address);
+      ++found;
+    }
+  }
+  Serial.printf("%s_SCAN_DONE FOUND=%u (%s)\n", busName, found, expectedNote);
+}
+
+void scanI2cBuses() {
+  scanBusAddresses(Wire, "MPU_BUS", "0x69 expected while RTC is separate");
+  scanBusAddresses(Wire1, "RTC_BUS", "0x68 expected when RTC is connected");
 }
 
 void heartbeat(const char* stage) {

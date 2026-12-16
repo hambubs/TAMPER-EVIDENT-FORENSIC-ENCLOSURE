@@ -6,7 +6,7 @@ Parametric screwless enclosure, ESP32-S3 firmware, offline verifier, two-breadbo
 
 - `hardware/custody_vault_light.scad` — **current lightweight enclosure**: rib/grid base and lid, removable service deck, guided service cover, two-pocket evidence tray, two quarter-turn latches and fit coupon. No flexing lid snaps.
 - `PRINT_LIGHT_100G/` — current lightweight print package and SHA-256 manifest. Solid volume is 68,192.63 mm³ including two latches; Orca-sliced mass is **74.96 g in PLA** and **66.28 g in ABS**, both under the 100 g budget. The conservative solid bound at 1.24 g/cm³ is 84.56 g. Physical fit and weighed mass still require printing.
-- `hardware/simple_evidence_box.scad` — **current compact single-chamber design**: 166 x 86 x 45 mm base, 1.2 mm walls, keypad lid, four corner lever switches in series under a platform, reed/magnet, LDR module and two LEDs. Orca ABS is **94.94 g** across seven parts (brim included), meeting the 100 g target on paper. The lid prints top-face-down (`lid_print`) and the platform skin-down (`platform_print`); the reed and LDR brackets are separate solvent-welded parts. It has not been printed. The 245 g solid-wall predecessor is archived as `simple_evidence_box_solid_245g.scad`.
+- `hardware/simple_evidence_box.scad` — **current compact single-chamber design**: 166 x 86 x 45 mm base, 1.2 mm walls, keypad lid, four corner lever switches in series under a platform, reed/magnet, LDR module and two LEDs. Orca ABS is **92.920 g** across seven parts (brim included), meeting the 100 g target on paper. The lid prints top-face-down (`lid_print`) and the platform skin-down (`platform_print`); the reed and LDR brackets are separate solvent-welded parts. It has not been printed. The 245 g solid-wall predecessor is archived as `simple_evidence_box_solid_245g.scad`.
 - `hardware/LIGHTWEIGHT_ENCLOSURE_SPEC.md` — testable manufacturing and acceptance requirements for the Ender 3 / 0.6 mm nozzle / Orca workflow.
 - `hardware/custody_vault_snap.scad`, `hardware/snap_stl/` and `PRINT_READY_STL/` — former snap-finger design, retained only as history after the reported PLA snap failure.
 - `hardware/custody_vault.scad` and `hardware/stl/` — superseded screw/insert design; retained only as design history.
@@ -79,20 +79,23 @@ The exporter uses Python `subprocess` arguments so OpenSCAD's quoted `part="…"
 
 ## Simple solid box (separate, not 100 g)
 
-`hardware/simple_evidence_box.scad` is the solid-wall alternative for the requested single-chamber
-layout. It is **not** the 100 g package and must not be substituted into `PRINT_LIGHT_100G/`.
+`hardware/simple_evidence_box.scad` is the compact single-chamber design that now meets the 100 g
+target on paper. It is separate from the 100 g lightweight vault package and must not be substituted
+into `PRINT_LIGHT_100G/`.
 
-- 190 × 120 mm footprint, 60 mm base, 63 mm overall with the 3 mm lid; 2 mm walls/floor.
-- Lid lip 4 × 1.2 mm at 0.30 mm clearance; four M3 screws into 12 × 12 mm corner blocks.
-- Keypad 76 × 69 mm through-opening with a separate glued 1.6 mm backer and 22 × 1.6 mm ribbon slot.
-- Four 22 × 12 mm corner switch towers under a 180 × 110 mm platform; 0.5 mm lever clearance.
-- Reed slot, magnet boss (0.8 mm nominal gap), blind LDR tube, two 5 mm LED holes.
-- Orca ABS: base 132.54 g, lid_print 45.69 g, backer 8.74 g, platform 44.05 g, cover 13.63 g,
-  **total 244.65 g**. The old 100 g clause is exceeded by 144.65 g.
-- The lid must be sliced as `lid_print` (top face down); `lid` is the assembly orientation and is
-  unprintable without supports. `lid_print` needs no support: 45.69 g / 2h29m in Orca.
-- A 50 × 40 mm interface coupon (`coupon_base` + `coupon_lid_print`, 17.23 g ABS) tests the lip,
-  M3 pilot, reed/magnet gap, switch plate and ribbon slot before the full box.
+- 166 × 86 mm footprint, 45 mm base, 46.2 mm overall, 47.88 mm bezel top; 1.2 mm walls/floor/lid.
+- Printed side clips front and rear; no screws in the lid path.
+- Keypad 76 × 69 mm through-opening with a glued 0.96 mm backer, 1.68 mm bezel and front-edge
+  22 × 1.6 mm ribbon slot.
+- Four 24 × 9 mm corner switch towers around the measured 21 × 6 × 10 mm switch body; 1.8 mm plate.
+- Platform 160 × 80 × 1.2 mm printed skin-down; 0.5 mm lever clearance.
+- Reed bracket and LDR module tray are separate solvent-welded parts; magnet pocket is rectangular.
+- Orca ABS total **92.920 g**: base 47.910, lid_print 17.750, platform_print 14.400,
+  keypad_backer 6.790, keypad_bezel 2.810, reed_bracket_print 1.650, ldr_tray_print 1.610.
+- The lid must be sliced as `lid_print` (visible top face down) and the platform as
+  `platform_print` (phone-side skin down). The reed bracket and LDR tray print as separate parts.
+- A 50 × 40 mm interface coupon (`coupon_base` + `coupon_lid_print`, 17.940 g ABS) exists for lip,
+  clip, switch plate and USB-gauge checks, but physical fit still requires printed parts.
 
 ```powershell
 python hardware/export_simple_box.py

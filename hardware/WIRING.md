@@ -2,7 +2,7 @@
 
 > **Start with `FOLLOW_THIS_WIRING.md` for the step-by-step jumper list.** `BREADBOARD.md`
 > holds the breadboard placement detail and the no-power checklist. The enclosure that
-> matches this document is `simple_evidence_box.scad` (166 × 86 × 45 mm base, 94.94 g sliced ABS).
+> matches this document is `simple_evidence_box.scad` (166 × 86 × 45 mm base, 92.920 g sliced ABS).
 
 ## 1. What changed, and why
 
@@ -10,7 +10,7 @@ This revision replaces four earlier decisions. Do not mix documents from the old
 
 | Old (removed) | Current | Reason |
 |---|---|---|
-| ADXL345 on `0x53`, INT1 on GPIO1 | MPU6050 on **`0x69`**, no interrupt, polled at 20 Hz | The ADXL345/LED failure; the MPU6050 is the fitted replacement |
+| ADXL345 on `0x53`, INT1 on GPIO1 | MPU6050-compatible IMU on **`0x69`**, no interrupt, polled at 20 Hz | The ADXL345/LED failure; the fitted IMU registers work, but its live `WHO_AM_I=0x74` leaves the exact chip unverified |
 | Supervised EOLR loop on GPIO5 with 10 k/22 k/10 k | Plain reed contact on GPIO5 | One unsupervised reed is the actual fitted hardware; a three-resistor EOLR network was never built |
 | Two evidence switches in parallel | **Four corner lever switches in series** | Four corners detect lift anywhere under the platform; series means *any* released switch reads HIGH |
 | Internal 105 × 55 × 25 mm power bank | No internal bank; single rear USB-C service inlet | 100 g mass budget and no unverified lithium cell inside the evidence chamber |
@@ -103,8 +103,9 @@ corners lifted before it reported anything. The internal pull-up holds the line 
 chain opens, so a cut wire reads as a breach rather than as "evidence present".
 
 The platform underside is flat and rests on the four levers with a modelled **0.5 mm** gap.
-Switch body 21 × 11 × 8 mm and 2 mm lever height are **assumed**; only two roller switches are on
-hand, so the tower and platform heights cannot be signed off until four real switches are measured.
+Switch body 21 × 6 × 10 mm and 3 mm terminal length are **MEASURED**. The 2 mm lever height,
+9.5 mm hole pitch and terminal row position remain **ASSUMED** because only two roller switches are
+on hand; the tower and platform heights are not fully signed off until four real switches are fitted.
 
 ## 7. LDR module — GPIO6
 
@@ -124,9 +125,9 @@ dark/bright span below 200 mV and derives 75 %/55 % thresholds from the two reco
 The LDR is a **supporting** indicator — it can be light-tight in a bright room and still be
 defeated by opening the box in the dark, so it never proves opening on its own.
 
-The module rides on `ldr_tray_print`, sensor face up. Its 32 × 14 mm plan size is **assumed**;
-measure the real board and edit `ldr_mod_x`/`ldr_mod_y` before printing that bracket. Use a
-right-angle header or solder wires directly: a vertical 10 mm header would hit the lid.
+The module rides on `ldr_tray_print`, sensor face up. Its **31 × 14 mm plan size is MEASURED**;
+the tray matches it and `sda` wiring is unaffected. The package height above the PCB is still
+ASSUMED: use a right-angle header or solder wires directly if the fitted header fouls the lid.
 
 ## 8. I²C — MPU6050 at 0x69 and DS3231 at 0x68
 

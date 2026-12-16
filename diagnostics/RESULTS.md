@@ -1,0 +1,59 @@
+# Live hardware diagnostic results
+
+## Stage 01 — MPU, 16 Dec 2026
+
+Program: `diagnostics/src/stage01_mpu.cpp`, uploaded through `upload_stage.py 1 --port COM6`.
+Controller: ESP32-S3 rev 2, 16 MB flash, 8 MB PSRAM. Bus result: exactly `0x69`; `AD0=3.3 V`.
+
+### Identity
+
+`WHO_AM_I=0x74`, not the MPU6050 value `0x68`. The exact chip is **UNVERIFIED**. The results below
+prove I²C communication and acceleration response only; they do not identify a genuine MPU6050.
+
+### Initial orientation, eight-second capture
+
+```text
+ACCEL_MG=-332,40,873 MAGNITUDE_MG=935
+ACCEL_MG=-335,45,870 MAGNITUDE_MG=933
+ACCEL_MG=-333,40,867 MAGNITUDE_MG=930
+ACCEL_MG=-337,43,872 MAGNITUDE_MG=936
+ACCEL_MG=-333,42,872 MAGNITUDE_MG=934
+ACCEL_MG=-337,42,867 MAGNITUDE_MG=931
+ACCEL_MG=-336,42,869 MAGNITUDE_MG=933
+ACCEL_MG=-337,41,865 MAGNITUDE_MG=929
+ACCEL_MG=-339,45,868 MAGNITUDE_MG=933
+ACCEL_MG=-333,47,869 MAGNITUDE_MG=932
+ACCEL_MG=-336,40,869 MAGNITUDE_MG=933
+ACCEL_MG=-334,42,872 MAGNITUDE_MG=935
+ACCEL_MG=-333,44,873 MAGNITUDE_MG=935
+ACCEL_MG=-334,44,869 MAGNITUDE_MG=932
+```
+
+Observed ranges: X −339…−332 mg, Y 40…47 mg, Z 865…873 mg, magnitude 929…936 mg.
+Heartbeat remained stable.
+
+### After user rotated the module approximately 90°, six-second capture
+
+```text
+ACCEL_MG=-998,74,29 MAGNITUDE_MG=1001
+ACCEL_MG=-1002,75,31 MAGNITUDE_MG=1005
+ACCEL_MG=-1000,75,24 MAGNITUDE_MG=1003
+ACCEL_MG=-998,73,28 MAGNITUDE_MG=1001
+ACCEL_MG=-999,72,28 MAGNITUDE_MG=1002
+ACCEL_MG=-1000,76,32 MAGNITUDE_MG=1003
+ACCEL_MG=-998,72,29 MAGNITUDE_MG=1001
+ACCEL_MG=-1000,77,30 MAGNITUDE_MG=1003
+ACCEL_MG=-999,74,32 MAGNITUDE_MG=1002
+ACCEL_MG=-999,73,31 MAGNITUDE_MG=1002
+```
+
+Observed ranges: X −1002…−998 mg, Y 72…77 mg, Z 24…32 mg, magnitude 1001…1005 mg.
+
+### Result
+
+**TILT RESPONSE: PASS.** Gravity moved mainly from Z (about +870 mg) to X (about −1000 mg), while
+total magnitude stayed near 1 g. The module is usable as an MPU6050-register-compatible
+accelerometer for the next bring-up stages. This is not an accuracy calibration, and the `0x74`
+identity remains explicitly unverified in both the diagnostic and integrated firmware.
+
+Next stage: add the DS3231 at `0x68` and run `python upload_stage.py 2 --port COM6`.

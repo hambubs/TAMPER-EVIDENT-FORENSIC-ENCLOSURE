@@ -29,10 +29,10 @@ Result: **ALL DERIVED COMPACT-BOX CHECKS PASSED** (44 derived checks, 12 collisi
 | ESP32 rear board edge to wall | 1.51 mm | 84.8 − 83.29 |
 | USB inlet centre vs receptacle centre | 0.00 mm | both derived from `cradle_ledge_z` |
 | USB inlet vs 8.25 mm plug shell | 2.75 mm total clearance | 11 − 8.25 |
-| Solid volume / conservative ABS bound | 85 903.60 mm³ / 89.34 g | mesh volume × 1.04 g/cm³ |
+| Solid volume / conservative ABS bound | 83 807.85 mm³ / 87.16 g | mesh volume × 1.04 g/cm³ |
 
 Mesh quality (all parts): **0 degenerate triangles, 0 non-manifold edges**, positive volume, inside
-the 205 × 220 mm bed. Base: 49 416.09 mm³, 3 416 triangles.
+the 205 × 220 mm bed. Base: 47 105.39 mm³, 3 416 triangles.
 
 Three genuine mesh/print defects were found and fixed in this audit:
 
@@ -63,11 +63,11 @@ Profile: the user's own `abs_functional` + `wol3d ABS` presets, flattened verbat
 | platform_print | 14.400 g |
 | reed_bracket_print | 1.650 g |
 | ldr_tray_print | 1.610 g |
-| **Total (brim included)** | **94.940 g** |
+| **Total (brim included)** | **92.9200 g** |
 | Interface coupons (excluded) | 17.940 g |
 
-`MASS_100G_CLAUSE=PASS`, margin **5.06 g**. This is Orca's `total filament used [g]` **including
-brim**, not a weighed part; the 89.34 g mesh bound is the lower estimate and 94.94 g the
+`MASS_100G_CLAUSE=PASS`, margin **7.080 g**. This is Orca's `total filament used [g]` **including
+brim**, not a weighed part; the 87.16 g mesh bound is the lower estimate and 92.920 g the
 pessimistic one. Two print-orientation rules are mandatory: slice `platform_print`, not `platform`
 (the 0.6 mm skin would otherwise be a 96 × 24 mm bridge), and slice `lid_print` (the 76 × 69 keypad
 opening would otherwise be a bridge). The rear USB-C inlet needs one 11 mm bridge; ≤0.5 mm sag is
@@ -133,13 +133,13 @@ MPU6050, LEDs/resistors, reed and SD VCC stay disconnected, and modules are re-a
 
 1. **Print the 17.94 g interface coupon first.** Clip engagement, 0.30 mm lip fit, ABS shrinkage
    and warp are unknown; no fit or strength claim is made without it.
-2. **Four lever switches.** Only two roller switches are on hand. Body 21 × 11 × 8 mm, 9.5 mm hole
+2. **Four lever switches.** Only two roller switches are on hand. Body 21 × 6 × 10 mm, 9.5 mm hole
    pitch and 2 mm lever height are ASSUMED, and the tower/platform heights derive from them.
    Evidence weight and switch operating/release forces are unmeasured.
-3. **LDR module plan size** (32 × 14 mm assumed). Measure, edit `ldr_mod_x`/`ldr_mod_y`, then print
+3. **LDR module plan size** (31 × 14 mm assumed). Measure, edit `ldr_mod_x`/`ldr_mod_y`, then print
    `ldr_tray_print`. Use a right-angle header or soldered wires; a vertical 10 mm header hits the lid.
 4. **Header pin-tail length** against the 2.4 mm cradle clearance (1.4 mm assumed).
-5. **Reed/magnet pair**: 16 × 3 mm glass, 12 × 7 × 3 mm magnet, magnetisation axis, and
+5. **Reed/magnet pair**: 16 × 3 mm glass, 20 × 5 × 2 mm magnet, magnetisation axis, and
    pull-in/drop-out at the modelled 1.2 mm gap are all unmeasured.
 6. **Solvent-weld trials** for the reed and LDR brackets (92 mm² and 85 mm² weld faces).
 7. **Rear USB-C inlet** against the real cable: receptacle height, plug overmold, 11 mm bridge and

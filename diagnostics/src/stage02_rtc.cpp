@@ -1,55 +1,103 @@
-// STAGE 02: add DS3231 RTC while leaving the MPU connected.
-#include "stage_common.h"
+// STAGE 02 cumulative custody behaviour: MPU + RTC.
+// Purpose being developed incrementally: keep time across power with the RTC and
+// distinguish stable/in-hand/shock movement with the MPU. This is a diagnostic,
+// not a custody verdict: the final firmware logs motion and latches only lid,
+// evidence-chain and calibrated-light events.
+#include "stage_components.h"
 
-constexpr uint8_t RTC = 0x68;
-bool present = false;
-int previousSecond = -1;
-bool ticked = false;
-uint32_t lastRead = 0;
+constexpr uint32_t MOTION_SAMPLE_MS = 50;      // 20 Hz, same as final firmware
+constexpr int HANDLING_DELTA_MG = 120;        // provisional, bench-calibrate later
+constexpr int IMPACT_DELTA_MG = 500;          // provisional diagnostic threshold
 
-uint8_t fromBcd(uint8_t value) {
-  return (value >> 4) * 10 + (value & 0x0F);
+bool mpuOk = false;
+bool rtcOk = false;
+uint8_t identity = 0;
+long prevX = 0, prevY = 0, prevZ = 0;
+bool havePrevious = false;
+int deltaMg = 0;
+const char* motionClass = "UNKNOWN";
+const char* previousClass = "UNKNOWN";
+uint32_t lastSample = 0;
+uint32_t lastRtc = 0;
+uint32_t lastBeat = 0;
+
+void classifyMotion() {
+  if (deltaMg >= IMPACT_DELTA_MG) motionClass = "IMPACT_POSSIBLE";
+  else if (deltaMg >= HANDLING_DELTA_MG) motionClass = "HANDLED";
+  else motionClass = "STABLE";
+  if (strcmp(motionClass, previousClass) != 0) {
+    Serial.printf("MOTION_CLASS=%s DELTA_MG=%d MPU=%d RTC=%d\n",
+                  motionClass, deltaMg, mpuOk, rtcOk);
+    previousClass = motionClass;
+  }
 }
 
 void setup() {
-  stageBoot("STAGE02_RTC  VCC=3V3 GND=GND SDA=8 SCL=9",
-            "Leave MPU connected. No CR2032 until the ZS-042 charge circuit is checked.");
-  scanBus();
-  uint8_t control = 0;
-  present = i2cRead(RTC, 0x00, &control, 1);
-  Serial.println(present ? "RTC_STATUS=ACK_AT_0x68" : "RTC_STATUS=NO_ACK_AT_0x68");
+  stageBoot("STAGE02_CUMULATIVE  custody: RTC time + MPU motion",
+            "MPU stays wired. Add RTC on separate I2C pins: SDA=GPIO1 SCL=GPIO3; SQW/32K/BAT open.");
+  scanI2cBuses();
+  mpuOk = mpuInit();
+  if (mpuOk) {
+    identity = mpuIdentity(identity);
+    Serial.printf("MPU_ADDR=0x69 WHO_AM_I=0x%02X\n", identity);
+    Serial.println(identity == 0x68
+                 ? "MPU_STATUS=ID_MPU6050_COMPATIBLE"
+                 : "MPU_STATUS=ID_UNVERIFIED_0x74_REGISTER_COMPATIBLE");
+    long x, y, z;
+    if (mpuRead(x, y, z)) {
+      prevX = x; prevY = y; prevZ = z;
+      havePrevious = true;
+      Serial.printf("MPU_FIRST_MG=%ld,%ld,%ld\n", x, y, z);
+    }
+  } else {
+    Serial.println("MPU_STATUS=INIT_FAILED; stop and check the existing MPU wiring");
+  }
+  uint8_t probe[7];
+  rtcOk = rtcRead(probe);
+  Serial.println(rtcOk ? "RTC_STATUS=ACK_AT_0x68"
+                       : "RTC_STATUS=NO_ACK_AT_0x68; check power, SDA or SCL");
+  Serial.println(rtcValid(probe) ? "CUSTODY_TIMELINE=RTC_VALID"
+                                 : "CUSTODY_TIMELINE=RTC_INVALID");
 }
 
 void loop() {
-  heartbeat("STAGE02_RTC");
-  if (!present) {
-    delay(1000);
-    return;
-  }
   uint32_t now = millis();
-  if (now - lastRead < 1000) return;
-  lastRead = now;
-  uint8_t data[7];
-  if (!i2cRead(RTC, 0x00, data, 7)) {
-    Serial.println("RTC_STATUS=READ_FAILED");
-    present = false;
+  if (!mpuOk || !rtcOk) {
+    if (now - lastBeat >= 2000) {
+      lastBeat = now;
+      Serial.printf("ALIVE=STAGE02_FAULT MPU=%d RTC=%d MS=%lu\n", mpuOk, rtcOk, now);
+    }
     return;
   }
-  uint8_t second = fromBcd(data[0] & 0x7F);
-  uint8_t minute = fromBcd(data[1] & 0x7F);
-  uint8_t hour = fromBcd(data[2] & 0x3F);
-  uint8_t day = fromBcd(data[4] & 0x3F);
-  uint8_t month = fromBcd(data[5] & 0x1F);
-  uint8_t year = fromBcd(data[6]);
-  bool valid = second <= 59 && minute <= 59 && hour <= 23 &&
-               day >= 1 && day <= 31 && month >= 1 && month <= 12;
-  Serial.printf("RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d\n",
-                year, month, day, hour, minute, second, valid ? 1 : 0);
-  if (!valid) {
-    Serial.println("RTC_STATUS=INVALID_TIME; set a valid time before custody logging");
-    return;
+
+  if (now - lastSample >= MOTION_SAMPLE_MS) {
+    lastSample = now;
+    long x, y, z;
+    if (!mpuRead(x, y, z)) {
+      mpuOk = false;
+      Serial.println("MPU_STATUS=READ_FAILED; custody motion monitoring degraded");
+      return;
+    }
+    long dx = x - prevX, dy = y - prevY, dz = z - prevZ;
+    int64_t square = (int64_t)dx * dx + (int64_t)dy * dy + (int64_t)dz * dz;
+    deltaMg = (int)sqrtf((float)square);
+    prevX = x; prevY = y; prevZ = z;
+    havePrevious = true;
+    classifyMotion();
   }
-  if (previousSecond >= 0 && second != previousSecond) ticked = true;
-  previousSecond = second;
-  Serial.println(ticked ? "RTC_STATUS=TICKING" : "RTC_STATUS=WAITING_FOR_SECOND_TO_ADVANCE");
+
+  if (now - lastRtc >= 2000) {
+    lastRtc = now;
+    uint8_t data[7];
+    if (!rtcRead(data)) {
+      rtcOk = false;
+      Serial.println("RTC_STATUS=READ_FAILED; custody timeline unavailable");
+      return;
+    }
+    Serial.printf("CUSTODY_RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d MOTION=%s DELTA_MG=%d\n",
+                  fromBcd(data[6]), fromBcd(data[5] & 0x1F),
+                  fromBcd(data[4] & 0x3F), fromBcd(data[2] & 0x3F),
+                  fromBcd(data[1] & 0x7F), fromBcd(data[0] & 0x7F),
+                  rtcValid(data), motionClass, deltaMg);
+  }
 }

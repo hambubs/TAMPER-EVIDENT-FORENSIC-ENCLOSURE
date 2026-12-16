@@ -1,6 +1,6 @@
 # Compact evidence box — design and verification status
 
-Status: **CAD complete, meshes clean, Orca-sliced at 94.94 g ABS, not printed.** Physical fit,
+Status: **CAD complete, meshes clean, Orca-sliced at 92.920 g ABS, not printed.** Physical fit,
 clip strength, light-tightness, switch actuation, reed pull-in and printed mass remain UNVERIFIED.
 The old `PRINT_LIGHT_100G/` package is untouched and stays the compliant fallback; the 245 g
 solid-wall predecessor is archived as `simple_evidence_box_solid_245g.scad`.
@@ -36,15 +36,15 @@ Dimensions marked DESIGN are choices; ASSUMED values are **not measured** and ga
 | Evidence platform | 160 × 80 × 1.2 mm at z = 18–19.2 | DESIGN |
 | Platform structure | 0.6 mm skin + 12 mm rim + 4 corner pads 32 × 28 + 3 ribs 6 mm | DESIGN, replaces a solid 19 g plate |
 | Evidence envelope | 155 × 75 × 16 mm, top z = 35.2, headroom 9.8 mm | ASSUMED phone |
-| Switch towers | 24 × 14 mm, interior 21.6 × 11.6 mm, plate top z = 7.5 | DESIGN around an **ASSUMED** 21 × 11 × 8 switch |
+| Switch towers | 24 × 9 mm, interior 21.6 × 6.6 mm, 1.8 mm plate, top z = 5.5 | DESIGN around the MEASURED 21 × 6 × 10 mm switch body; 2 mm lever and terminal row still ASSUMED |
 | Switch mounting | 9.5 mm pitch oval slots, full-height 6 × 4 screw pillars | DESIGN; pitch ASSUMED |
 | Lever clearance to platform | 0.50 mm | DESIGN, unmeasured operating force |
 | Reed bracket | separate part, 16.8 × 20 × 4.6 mm at z = 36–40.6 | DESIGN |
 | Reed channel | 3.6 mm wide × 4.0 mm deep, 0.6 mm floor, **open top and both ends** | DESIGN |
-| Magnet boss / pocket | OD 16 × 4.2 mm / 12.6 × 7.6 × 3.2 mm, open downward | DESIGN; magnet 12 × 7 × 3 ASSUMED |
+| Magnet boss / pocket | 10 × 24 × 4.2 mm boss / 5.6 × 20.6 × 2.2 mm pocket, open downward | DESIGN around the MEASURED 20 × 5 × 2 mm magnet |
 | Magnet face to reed glass | **1.20 mm** | derived; pull-in UNVERIFIED |
 | LDR tray | separate part, 17 × 34 mm, floor 1.2, ribs 5.0, weld flange to z = 41.0 | DESIGN |
-| LDR module position | board underside z = 37.2, assumed top 43.8 (lid underside 45) | module 32 × 14 ASSUMED |
+| LDR module position | tray floor z = 36.0; board underside 37.2; board top 41.8; highest module body 43.8 (lid underside 45) | module 31 × 14 mm MEASURED; component height ASSUMED |
 | LEDs | 5.1 mm holes at x = 45 and 121, z = 12; 6.0 × 1.2 mm flange recess | user input |
 | Rear USB-C inlet | 11 × 5 mm at z = 4.33–9.33, centre 6.83 mm | DESIGN, ESP32 supply only |
 | ESP32 cradle | open frame for a 25.40 × 62.74 mm PCB, centred in X | Espressif DXF v1.1 callouts |
@@ -101,7 +101,7 @@ the front end wall takes the plug's insertion force. Removing the floors also re
 | `platform_print` | **rotated 180°**, phone-side skin on the bed | 14.400 g |
 | `reed_bracket_print` | channel floor on the bed, channel open upward | 1.650 g |
 | `ldr_tray_print` | tray floor on the bed, ribs and weld flange upward | 1.610 g |
-| **Total** | | **94.940 g** |
+| **Total** | | **92.9200 g** |
 
 `platform_print` must be sliced, not `platform`: in the assembly orientation the 0.6 mm skin would
 be a 96 × 24 mm unsupported bridge. The lid is likewise exported rotated so the 76 × 69 keypad
@@ -109,11 +109,11 @@ opening needs no bridge. The rear USB-C inlet does require one **11 mm bridge**;
 sag is harmless against 1.375 mm of plug side clearance, but it is on the inspection list.
 
 Mass figures are Orca `total filament used [g]` **including brim**, not a weighed print. The
-mesh-derived conservative bound is 85 903.60 mm³ × 1.04 g/cm³ = **89.34 g**, so the 94.94 g sliced
-figure is the pessimistic one. Margin to 100 g: **5.06 g**. Interface coupons
+mesh-derived conservative bound is 83 807.85 mm³ × 1.04 g/cm³ = **87.16 g**, so the 92.920 g sliced
+figure is the pessimistic one. Margin to 100 g: **7.080 g**. Interface coupons
 (`coupon_base` 13.030 + `coupon_lid_print` 4.910 = **17.940 g**) are excluded from box mass.
 
-Mesh quality: base 49 416.09 mm³, 3 416 triangles, **0 degenerate, 0 non-manifold**; every other
+Mesh quality: base 47 105.39 mm³, 3 416 triangles, **0 degenerate, 0 non-manifold**; every other
 part is also degenerate- and non-manifold-free. Two faults found and fixed during this audit were
 zero-volume contacts — screw bosses that only *touched* their plate, and clip ribs ending exactly
 on the wall face — which left separate mesh components and 16 degenerate triangles. The bosses are
@@ -138,10 +138,12 @@ manufactured false evidence.
 
 1. Keypad body thickness, button field and front ribbon exit; the 1.6 mm pad is assumed.
 2. Evidence weight, and four switches' operating/release forces. Only two roller switches are on
-   hand; the 21 × 11 × 8 mm body, 9.5 mm hole pitch and 2 mm lever are all assumed.
-3. LDR module plan size (32 × 14 mm assumed) — measure, then print `ldr_tray_print`.
+   hand; the 21 × 6 × 10 mm switch body is now MEASURED, but the 9.5 mm hole pitch,
+   2 mm lever height and 3 mm terminal layout still need one complete switch in hand.
+3. LDR module plan size is MEASURED at 31 × 14 mm and `ldr_tray_print` matches it; the package
+   height above the PCB is still assumed and must be checked before gluing the module in.
 4. Header pin-tail length against the 2.4 mm cradle clearance.
-5. Reed 16 × 3 mm, magnet 12 × 7 × 3 mm, magnetisation axis, and pull-in/drop-out at 1.2 mm.
+5. Reed 16 × 3 mm, magnet 20 × 5 × 2 mm, magnetisation axis, and pull-in/drop-out at 1.2 mm.
 6. Solvent-weld positioning and strength for both sensor brackets.
 7. Rear USB-C inlet against the real cable: receptacle height, plug overmold, 11 mm bridge, and
    the foam light seal. The fitted board is a CH343 USB-C clone, not the official two-micro-USB
