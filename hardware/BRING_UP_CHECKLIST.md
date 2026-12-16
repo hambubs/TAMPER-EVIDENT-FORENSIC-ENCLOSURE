@@ -60,10 +60,9 @@ Power off. Connect only:
 `VCC→3V3`, `GND→GND`, `SDA→GPIO8`, `SCL→GPIO9`, **`AD0→3V3`**. `INT/XCL/XDA` open.
 
 - [ ] No-power: AD0 continuity to 3V3, no VCC-GND short.
-- [ ] Power on; `python hardware/serial_diag.py SCAN MPU`.
-- [ ] Expected: `I2C_FOUND=0x69`, `MPU6050_WHO_AM_I=0x68`, `MPU6050=PASS ACCEL_MG=...`.
-- [ ] Tilt the board and rerun `MPU`: the three acceleration values must change smoothly. One axis
-  near +1000 mg or -1000 mg at rest is normal gravity, not a fault.
+- [ ] Power on and run `python upload_stage.py 1 --port COM6`.
+- [ ] Expected `MPU_BUS_FOUND=0x69`, live `ACCEL_MG`, and dynamic response when tilted.
+- [ ] The fitted module returned `WHO_AM_I=0x74`, so exact chip identity remains UNVERIFIED.
 
 ## Step 2 — add DS3231 RTC on the debug-only second I2C bus
 
@@ -74,45 +73,89 @@ Power off. Keep the MPU on GPIO8/GPIO9. Rewire the RTC to:
 - [ ] `RTC_STATUS=ACK_AT_0x68` and a valid `CUSTODY_RTC_TIME`.
 - [ ] `MPU` still streams acceleration, and `MOTION_CLASS` changes when the unit is handled.
 
-## Step 3 — add microSD
+## Step 3 — add LDR module
 
-Power off. Identify the module first. Connect `CS=10 MOSI=11 SCK=12 MISO=13 GND`; choose VCC only
-after confirming whether it is a 5 V regulated module or a 3.3 V bare breakout.
+Power off. Keep MPU and RTC connected. Rewire RTC if needed so the debug RTC bus is
+`SDA=GPIO1`, `SCL=GPIO46`. Add the LDR module:
 
-- [ ] `SCAN` still shows only `0x68` and `0x69`; heartbeat steady.
-- [ ] SD append/read-back is tested with the main firmware only after the passive checks pass.
+- `VCC→3V3`
+- `GND→GND`
+- `AO→GPIO6`
+- `DO→leave open`
 
-## Step 4 — add LDR module
+- [ ] Run `python upload_stage.py 3 --port COM6`.
+- [ ] Confirm `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `RTC_STATUS=ACK_AT_0x68`.
+- [ ] Confirm a valid `CUSTODY_RTC_TIME`.
+- [ ] Cover and uncover the LDR; `LDR_MV` must move and `LDR_STATUS=RESPONSIVE` requires a span above 200 mV.
+- [ ] Do not calibrate final thresholds until the module is in the enclosure and the lid can be closed.
 
-Power off. Add `VCC→3V3`, `GND`, `AO→GPIO6`; `DO` open. No external divider.
+## Step 4 — add evidence switches
 
-- [ ] `INPUTS` prints `LDR_GPIO6_MV`. Cover and uncover the sensor; the millivolts must move.
-- [ ] Do not calibrate until the module is in its final enclosure position and the lid can be closed.
+Power off. Keep MPU, RTC, LDR and any accepted parts connected. Wire the series chain:
 
-## Step 5 — add evidence switches
+```text
+GPIO7 → SW1 → SW2 → SW3 → SW4 → GND
+```
 
-Power off. Wire the series chain `GPIO7 → SW1 → SW2 → SW3 → SW4 → GND`.
+- [ ] Run `python upload_stage.py 4 --port COM6`.
+- [ ] All levers pressed must show `CHAIN_CLOSED`.
+- [ ] Release each corner separately; each release alone must show `CHAIN_OPEN`.
+- [ ] Reed and LDR readings continue while the switch chain is tested.
 
-- [ ] `INPUTS`: all pressed = `EVIDENCE_GPIO7=0`.
-- [ ] Release each corner separately: each must produce `EVIDENCE_GPIO7=1` on its own.
+## Step 5 — add keypad
 
-## Step 6 — add keypad
+Power off. Keep all accepted parts connected. Connect rows and columns:
 
-Power off. Rows `14 15 16 17`; columns `2 18 21`; fourth column open.
+```text
+Rows 14, 15, 16, 17
+Columns 2, 18, 21
+Fourth column open
+```
 
-- [ ] Run `KEYS` with no key pressed → `PRESSED=0`.
-- [ ] Hold one key at a time and rerun `KEYS`; each must identify one row and one column.
+- [ ] Run `python upload_stage.py 5 --port COM6`.
+- [ ] Press and release each of the 12 keys.
+- [ ] Every key must produce one `KEY_DOWN` and one `KEY_UP`.
+- [ ] Custody time, motion, light, reed and switch chain readings must continue.
 
-## Step 7 — add reed, LEDs, resistors and capacitors
+## Step 6 — add reed
 
-Power off for every change.
+Power off. Keep all accepted parts connected. Connect the reed with one lead to GPIO5 and the other
+to GND. There are no EOLR resistors in this revision.
 
-- [ ] Reed: one lead GPIO5, other GND. `INPUTS`: magnet present = `REED_GPIO5=0`; removed = 1.
-- [ ] Green: GPIO4 → **330 Ω in series** → LED anode → cathode GND. `G4H`/`G4L` toggles it.
-- [ ] Red: GPIO47 → **330 Ω in series** → LED anode → cathode GND. `G47H`/`G47L` toggles it.
-- [ ] Measure the resistor with the ohmmeter before insertion. The LED is never connected directly
-  between a GPIO and GND. Verify polarity: long lead = anode.
-- [ ] Add 100 nF at MPU/RTC/SD supplies and 470 µF across the chosen 5 V input with correct polarity.
+- [ ] Run `python upload_stage.py 6 --port COM6`.
+- [ ] Magnet present must show `REED=CLOSED`.
+- [ ] Magnet removed must show `REED=OPEN`.
+- [ ] `REED_STATUS=BOTH_STATES_VERIFIED` only after both transitions are observed.
+
+## Step 7 — add LEDs with measured series resistors
+
+Power off for every change. The resistor must be measured before insertion.
+
+- Green: `GPIO4` → **330 Ω in series** → LED anode → cathode GND.
+- Red: `GPIO47` → **330 Ω in series** → LED anode → cathode GND.
+- Verify LED polarity: long lead = anode.
+- Never connect an LED directly between a GPIO and GND.
+
+- [ ] Run `python upload_stage.py 7 --port COM6`.
+- [ ] Use serial commands `G`, `R`, `B`, `O`, `A` to toggle/alternate the correct LED.
+- [ ] Confirm cumulative custody status continues.
+
+## Step 8 — add microSD
+
+Power off. Identify the module first.
+
+- `CS=10`
+- `MOSI=11`
+- `SCK=12`
+- `MISO=13`
+- `GND`
+- VCC only after module type is known: regulated/level-shifted module uses 5 V; bare breakout uses 3.3 V.
+
+- [ ] Run `python upload_stage.py 8 --port COM6`.
+- [ ] Confirm `SD_STATUS=WRITE_READ_OK` and matching read-back.
+- [ ] Confirm cumulative custody status continues.
+
+Add 100 nF at MPU/RTC/SD supplies and 470 µF across the chosen 5 V input with correct polarity.
 
 ## Why the ADXL345/LEDs may have failed — hypotheses, not a proven root cause
 
