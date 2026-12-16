@@ -7,12 +7,13 @@
 #define Serial Serial0
 
 // MPU stays on the primary I2C bus. The RTC is moved to a SECOND hardware I2C
-// bus on free debug-only pins so bus problems are isolated during bring-up.
-// GPIO3 is not used by any current final-enclosure signal; GPIO1 was free.
+// bus for debug isolation. GPIO3 is NOT header-exposed on the ESP32-S3
+// DevKitC-1, so GPIO1/GPIO2 are used. GPIO2 is the planned keypad column and
+// is reserved here only while keypads are not connected.
 constexpr uint8_t PIN_MPU_SDA = 8;
 constexpr uint8_t PIN_MPU_SCL = 9;
 constexpr uint8_t PIN_RTC_SDA = 1;
-constexpr uint8_t PIN_RTC_SCL = 3;
+constexpr uint8_t PIN_RTC_SCL = 2;
 
 constexpr uint8_t PIN_GREEN = 4;
 constexpr uint8_t PIN_REED = 5;

@@ -2,7 +2,7 @@
 
 Each environment uploads a **cumulative** program. Stage 2 tests MPU + RTC custody behaviour, Stage 3 tests MPU + RTC + LDR, and later stages continue building toward the final enclosure firmware. Every program starts with all unrelated project GPIOs as inputs. There is no `AUTO` output-toggling test in this project.
 
-For debug bring-up, the MPU and RTC are intentionally on **separate I²C buses**: MPU `SDA=GPIO8`, `SCL=GPIO9`; RTC `SDA=GPIO1`, `SCL=GPIO3`. This isolates bus faults. Non-I²C parts use separate GPIOs.
+For debug bring-up, the MPU and RTC are intentionally on **separate I²C buses**: MPU `SDA=GPIO8`, `SCL=GPIO9`; RTC `SDA=GPIO1`, `SCL=GPIO2`. This isolates bus faults. Non-I²C parts use separate GPIOs.
 
 ## Run a stage
 
@@ -23,7 +23,7 @@ connected when moving to the next stage, but do not change wiring while powered.
 | Stage | Added component and exact wiring | Pass evidence |
 |---:|---|---|
 | 1 | MPU-only: `VCC=3V3 GND SDA=8 SCL=9 AD0=3V3`; `INT/XCL/XDA` open | `0x69` found; ID printed; acceleration changes when tilted |
-| 2 | Add RTC on separate debug I2C while keeping MPU: RTC `VCC=3V3 GND SDA=GPIO1 SCL=GPIO3`; no coin cell | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `RTC_STATUS=ACK_AT_0x68`, valid `CUSTODY_RTC_TIME`, MPU motion class changes when handled |
+| 2 | Add RTC on separate debug I2C while keeping MPU: RTC `VCC=3V3 GND SDA=GPIO1 SCL=GPIO2`; no coin cell | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `RTC_STATUS=ACK_AT_0x68`, valid `CUSTODY_RTC_TIME`, MPU motion class changes when handled |
 | 3 | Add LDR while keeping MPU + RTC: LDR `VCC=3V3 GND AO=6`; `DO` open | `MPU_BUS=0x69`, `RTC_BUS=0x68`, `LDR_MV` changes and span exceeds 200 mV when covered/uncovered |
 | 4 | Reed: one lead GPIO5, other GND | Magnet present gives `REED=CLOSED`; removed gives `REED=OPEN`; both seen |
 | 5 | Switches: `GPIO7-SW1-SW2-SW3-SW4-GND` | All pressed = `CHAIN_CLOSED`; each corner alone gives `CHAIN_OPEN` |

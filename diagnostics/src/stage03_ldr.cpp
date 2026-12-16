@@ -53,7 +53,7 @@ void printRtc() {
 
 void setup() {
   stageBoot("STAGE03_CUMULATIVE  RTC + MPU motion + LDR light",
-            "Add LDR: VCC=3V3 GND AO=GPIO6; DO open. RTC remains on GPIO1/GPIO3.");
+            "Add LDR: VCC=3V3 GND AO=GPIO6; DO open. RTC remains on GPIO1/GPIO2.");
   scanI2cBuses();
   mpuOk = mpuInit();
   if (mpuOk) {
