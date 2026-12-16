@@ -57,3 +57,29 @@ accelerometer for the next bring-up stages. This is not an accuracy calibration,
 identity remains explicitly unverified in both the diagnostic and integrated firmware.
 
 Next stage: add the DS3231 at `0x68` and run `python upload_stage.py 2 --port COM6`.
+
+## Stage 02 — RTC + MPU, 16 Dec 2026
+
+Program: Stage 02 cumulative. MPU stays on `SDA=8`, `SCL=9`. RTC is on a separate debug I²C bus
+using exposed header pins `SDA=GPIO1`, `SCL=GPIO2`. GPIO3 was initially attempted but is not
+broken out on the ESP32-S3 DevKitC-1 header; this was found from
+`hardware/references/esp32_s3_dimensions.png`.
+
+```text
+MPU_BUS_FOUND=0x69
+RTC_BUS_FOUND=0x57
+RTC_BUS_FOUND=0x68
+MPU_STATUS=ID_UNVERIFIED_0x74_REGISTER_COMPATIBLE
+RTC_STATUS=ACK_AT_0x68
+CUSTODY_TIMELINE=RTC_VALID
+MOTION_CLASS=STABLE
+CUSTODY_RTC_TIME=2000-01-01 00:02:56 VALID=1 MOTION=STABLE
+RTC_STATUS=TICKING
+CUSTODY_RTC_TIME=2000-01-01 00:02:58 VALID=1 MOTION=STABLE
+CUSTODY_RTC_TIME=2000-01-01 00:03:00 VALID=1 MOTION=STABLE
+```
+
+Result: **RTC `0x68` ACKs and the seconds register advances; MPU remains active.** The RTC module
+exposes an additional device at `0x57`, which is not explained by any repo document and is
+therefore left **UNVERIFIED** as a possible module-resident EEPROM. It does not block RTC reading
+or ticking. Confirm the physical DS3231 module for an EEPROM chip or remove it before using Stage 3.
