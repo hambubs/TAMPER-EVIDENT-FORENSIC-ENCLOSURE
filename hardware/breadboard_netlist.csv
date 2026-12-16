@@ -36,11 +36,14 @@ CAP100N_SD,lead 1,microSD,VCC,SD_VCC,100nF at the SD supply pins
 CAP100N_SD,lead 2,LEFT_RAIL,-,GND,Decoupling
 ESP32-S3,GPIO5,REED_LID,either lead,REED,Internal pull-up; closed reed reads LOW = lid closed
 REED_LID,other lead,LEFT_RAIL,-,GND,Reed is polarity free; no EOLR resistors in this revision
-ESP32-S3,GPIO7,SW_CORNER_1,COM,EVIDENCE_CHAIN,Start of the four-switch series chain
-SW_CORNER_1,NO,SW_CORNER_2,COM,EVIDENCE_CHAIN,Series: any released corner opens the chain
-SW_CORNER_2,NO,SW_CORNER_3,COM,EVIDENCE_CHAIN,Series link 2
-SW_CORNER_3,NO,SW_CORNER_4,COM,EVIDENCE_CHAIN,Series link 3
-SW_CORNER_4,NO,LEFT_RAIL,-,GND,End of chain; all closed reads LOW = evidence present
+ESP32-S3,GPIO42,SW_CORNER_1,COM,EVIDENCE_SW1,Independent corner 1 input; LOW = pressed
+SW_CORNER_1,NO,LEFT_RAIL,-,GND,Corner 1 normally-open contact; NC unconnected
+ESP32-S3,GPIO41,SW_CORNER_2,COM,EVIDENCE_SW2,Independent corner 2 input; LOW = pressed
+SW_CORNER_2,NO,LEFT_RAIL,-,GND,Corner 2 normally-open contact; NC unconnected
+ESP32-S3,GPIO40,SW_CORNER_3,COM,EVIDENCE_SW3,Independent corner 3 input; LOW = pressed
+SW_CORNER_3,NO,LEFT_RAIL,-,GND,Corner 3 normally-open contact; NC unconnected
+ESP32-S3,GPIO39,SW_CORNER_4,COM,EVIDENCE_SW4,Independent corner 4 input; LOW = pressed
+SW_CORNER_4,NO,LEFT_RAIL,-,GND,Corner 4 normally-open contact; NC unconnected
 LEFT_RAIL,+,LDR_MODULE,VCC,3V3,3.3 V only
 LEFT_RAIL,-,LDR_MODULE,GND,GND,Common ground
 ESP32-S3,GPIO6,LDR_MODULE,AO,LDR_AO,Module already contains its divider; no external network

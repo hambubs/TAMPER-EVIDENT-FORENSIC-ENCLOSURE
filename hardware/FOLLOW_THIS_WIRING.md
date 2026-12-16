@@ -1,7 +1,7 @@
 # Follow this wiring exactly — 26MSDFR022
 
 Enclosure: `simple_evidence_box.scad`, 166 × 86 × 45 mm base, sliced ABS **92.920 g**.
-Firmware: `firmware/src/main.cpp` (MPU6050 `0x69`, reed GPIO5, four-series GPIO7, LDR `AO` GPIO6).
+Firmware: `firmware/src/main.cpp` (MPU6050 `0x69`, reed GPIO5, independent evidence corners GPIO42/41/40/39, LDR `AO` GPIO6).
 This list replaces every earlier version: **no ADXL345, no EOLR resistors, no internal power bank,
 no parallel switch pair.**
 
@@ -79,18 +79,21 @@ The firmware will not fall back to `0x68`.
 - No resistor network. The firmware uses the internal pull-up: closed reed = LOW = lid closed.
 - The reed is polarity-free; either lead may go to GPIO5.
 
-## Step 6 — four evidence lever switches in series (GPIO7)
+## Step 6 — four independent evidence corner inputs
 
 ```text
-GPIO7 ── SW1 ── SW2 ── SW3 ── SW4 ── GND rail
+SW1.C → GPIO42, SW1.NO → GND
+SW2.C → GPIO41, SW2.NO → GND
+SW3.C → GPIO40, SW3.NO → GND
+SW4.C → GPIO39, SW4.NO → GND
+All NC terminals unconnected
 ```
 
-- Wire all four identically, using the contact pair that is **closed while the evidence platform
-  holds the levers** (normally COM→NO with the lever pressed).
-- All closed = LOW = evidence present. **Any one released = HIGH = evidence removed.**
-- Do not wire them in parallel: parallel would only fault when *all four* corners lift.
-- Only two roller switches are on hand, so this step is incomplete until four are fitted and the
-  21 × 6 × 10 mm body / 2 mm lever assumptions are measured.
+- Each input has an internal pull-up: pressed = LOW, released = HIGH.
+- `1111` = evidence fully accepted. `0000` = no evidence contact.
+- `0001–0111` = `EVIDENCE_PARTIAL_MASK`: a fault, never silently called evidence present.
+- Only two roller switches are on hand, so use `python upload_stage.py 5a --port COM6` to verify
+  SW1 and SW2 individually before fitting the remaining corners.
 
 ## Step 7 — GL5528 LDR module (GPIO6)
 

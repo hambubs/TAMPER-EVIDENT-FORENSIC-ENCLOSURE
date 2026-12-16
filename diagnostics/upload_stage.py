@@ -17,7 +17,7 @@ STAGES = {
     2: ("stage02_rtc", "Add DS3231 RTC"),
     3: ("stage03_ldr", "Add LDR module AO to GPIO6"),
     4: ("stage04_reed", "Add reed to GPIO5 and GND"),
-    5: ("stage05_switches", "Add four-switch series chain on GPIO7"),
+    5: ("stage05_switches", "Add four independent evidence corners on GPIO42/41/40/39"),
     "5a": ("stage05_two_switches", "Test SW1 GPIO42 and SW2 GPIO41 individually before adding more switches"),
     6: ("stage06_keypad", "Add keypad rows 14-17 and columns 2/18/21"),
     7: ("stage07_leds", "Add LEDs with measured 330 ohm series resistors"),

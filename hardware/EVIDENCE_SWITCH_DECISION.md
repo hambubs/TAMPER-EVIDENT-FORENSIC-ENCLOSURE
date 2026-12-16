@@ -155,3 +155,10 @@ This remains correct only for Option A.
 
 For Option B, the firmware must be changed from one `PIN_EVIDENCE` read to four individual corner
 reads, and `EVIDENCE_PARTIAL_MASK` must become a distinct fault state.
+
+## Decision implemented — 17 Dec 2026
+
+**Option B is now the selected design.** The integrated firmware reads GPIO42/41/40/39
+independently and logs `EVIDENCE_PARTIAL_MASK` for any 1–3-corner pattern. It does not accept partial
+support as evidence present. `PINS` and `STATUS` expose the mask. The old series GPIO7 input is
+retired. The netlist validator requires the four independent rows and rejects daisy-chaining.

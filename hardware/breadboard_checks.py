@@ -44,7 +44,6 @@ def main() -> None:
         "PIN_RED_LED": ("R330_RED", "lead 1"),
         "PIN_REED": ("REED_LID", "either lead"),
         "PIN_LDR": ("LDR_MODULE", "AO"),
-        "PIN_EVIDENCE": ("SW_CORNER_1", "COM"),
         "PIN_SD_CS": ("microSD", "CS"),
         "PIN_SD_MOSI": ("microSD", "MOSI"),
         "PIN_SD_SCK": ("microSD", "SCK"),
@@ -74,13 +73,19 @@ def main() -> None:
     assert not any("ADXL345" in r["source"] or "ADXL345" in r["destination"] for r in rows), \
         "ADXL345 was removed from this design"
 
-    # 3. Evidence chain is a SERIES path: one open corner must break the whole loop.
-    for a, b in ((1, 2), (2, 3), (3, 4)):
-        assert (f"SW_CORNER_{a}", "NO", f"SW_CORNER_{b}", "COM") in triples, \
-            f"Series link SW{a}->SW{b} missing"
-        assert not any(r["source"] == f"SW_CORNER_{a}" and r["destination"] == "LEFT_RAIL"
-                       for r in rows), f"SW{a} must not bypass the chain to GND"
-    assert ("SW_CORNER_4", "NO", "LEFT_RAIL", "-") in triples
+    # 3. Each evidence corner is independent so partial support is measurable.
+    evidence_match = re.search(r"EVIDENCE_PINS\[4\]\s*=\s*\{([^}]+)\}", text)
+    assert evidence_match, "Missing four-pin evidence array in firmware"
+    evidence_gpios = [int(x) for x in re.findall(r"\d+", evidence_match.group(1))]
+    assert evidence_gpios == [42, 41, 40, 39], evidence_gpios
+    for index, gpio in enumerate(evidence_gpios, 1):
+        assert ("ESP32-S3", f"GPIO{gpio}", f"SW_CORNER_{index}", "COM") in triples
+        assert (f"SW_CORNER_{index}", "NO", "LEFT_RAIL", "-") in triples
+        assert not any(r["source"] == f"SW_CORNER_{index}" and r["source_pin"] == "NO"
+                       and r["destination"].startswith("SW_CORNER_") for r in rows), \
+            f"SW{index} must not be daisy-chained to another switch"
+    assert "EVIDENCE_PARTIAL_MASK" in text, "Partial corner support must be logged"
+    assert "EVIDENCE_FULL_MASK = 0x0F" in text, "Full four-corner mask must be explicit"
     assert not any(r["destination"] == "SW_EVIDENCE_B" for r in rows), \
         "The old parallel two-switch topology is gone"
 
@@ -119,7 +124,7 @@ def main() -> None:
     print(f"Firmware GPIO constants     : {len(pins)}")
     print(f"Keypad rows / columns       : {row_gpios} / {col_gpios}")
     print("I2C address plan            : PASS (AD0 high -> MPU6050 0x69, DS3231 0x68)")
-    print("Evidence topology           : PASS (four switches in one series chain)")
+    print("Evidence topology           : PASS (four independent corner inputs with partial-mask fault)")
     print("Reed topology               : PASS (bare contact, internal pull-up, no EOLR)")
     print("Single-source power         : PASS (5 V to ESP32 + SD + 470uF only)")
     print("5V-pin limitation           : PASS (no load on the 59 mV pin)")

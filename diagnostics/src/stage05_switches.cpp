@@ -1,7 +1,8 @@
-// STAGE 05 cumulative: RTC + MPU + LDR + reed remain active and the evidence
-// switch chain is added: GPIO7-SW1-SW2-SW3-SW4-GND.
+// STAGE 05 cumulative: four independent evidence-corner inputs.
+// C/NO: LOW means that corner is pressed. Partial masks are never called present.
 #include "stage_components.h"
 
+constexpr uint8_t SWITCH_PINS[4] = {42, 41, 40, 39};
 constexpr uint32_t MOTION_SAMPLE_MS = 50;
 constexpr int HANDLING_DELTA_MG = 120;
 constexpr int IMPACT_DELTA_MG = 500;
@@ -17,20 +18,31 @@ const char* motionClass = "UNKNOWN";
 const char* previousClass = "UNKNOWN";
 LdrState ldr;
 const char* lightState = "DARK";
-
 bool reedStable = true;
-bool chainStable = true;
-bool chainCandidate = true;
-bool chainSeenOpen = false;
-bool chainSeenClosed = false;
-unsigned chainTransitions = 0;
+uint8_t switchMask = 0;
+uint8_t candidateMask = 0;
 uint32_t candidateSince = 0;
-uint32_t lastCandidateSince = 0;
-
 uint32_t lastSample = 0;
+uint32_t lastAccelPrint = 0;
 uint32_t lastRtc = 0;
 uint32_t lastLdr = 0;
 uint32_t lastBeat = 0;
+
+uint8_t readSwitchMask() {
+  uint8_t mask = 0;
+  for (uint8_t i = 0; i < 4; ++i) {
+    if (digitalRead(SWITCH_PINS[i]) == LOW) mask |= (1U << i);
+  }
+  return mask;
+}
+
+const char* maskString(uint8_t mask) {
+  static char buffer[7];
+  snprintf(buffer, sizeof(buffer), "%u%u%u%u",
+           (mask & 0x08) ? 1 : 0, (mask & 0x04) ? 1 : 0,
+           (mask & 0x02) ? 1 : 0, (mask & 0x01) ? 1 : 0);
+  return buffer;
+}
 
 void classifyMotion() {
   if (deltaMg >= IMPACT_DELTA_MG) motionClass = "IMPACT_POSSIBLE";
@@ -50,18 +62,17 @@ void printRtc() {
     Serial.println("RTC_STATUS=READ_FAILED; custody timeline unavailable");
     return;
   }
-  Serial.printf("CUSTODY_RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d MOTION=%s LIGHT=%s REED=%s CHAIN=%s\n",
+  Serial.printf("CUSTODY_RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d MOTION=%s LIGHT=%s REED=%s MASK=%s\n",
                 fromBcd(data[6]), fromBcd(data[5] & 0x1F),
                 fromBcd(data[4] & 0x3F), fromBcd(data[2] & 0x3F),
                 fromBcd(data[1] & 0x7F), fromBcd(data[0] & 0x7F),
                 rtcValid(data), motionClass, lightState,
-                reedStable ? "OPEN" : "CLOSED",
-                chainStable ? "OPEN" : "CLOSED");
+                reedStable ? "OPEN" : "CLOSED", maskString(switchMask));
 }
 
 void setup() {
-  stageBoot("STAGE05_CUMULATIVE  RTC + MPU + LDR + reed + switch chain",
-            "Add GPIO7-SW1-SW2-SW3-SW4-GND. Release EACH corner separately.");
+  stageBoot("STAGE05_FOUR_SWITCHES  SW1=42 SW2=41 SW3=40 SW4=39 C/NO",
+            "Independent corner inputs. Test each corner, then all four. NC unconnected.");
   scanI2cBuses();
   mpuOk = mpuInit();
   if (mpuOk) {
@@ -80,13 +91,14 @@ void setup() {
                        : "RTC_STATUS=NO_ACK_AT_0x68; check the RTC debug bus");
   pinMode(PIN_LDR, INPUT);
   pinMode(PIN_REED, INPUT_PULLUP);
-  pinMode(PIN_EVIDENCE, INPUT_PULLUP);
   reedStable = digitalRead(PIN_REED);
-  chainStable = digitalRead(PIN_EVIDENCE);
-  chainCandidate = chainStable;
-  Serial.printf("REED_INITIAL=%s CHAIN_INITIAL=%s\n",
-                reedStable ? "OPEN" : "CLOSED",
-                chainStable ? "OPEN" : "CLOSED");
+  for (uint8_t pin : SWITCH_PINS) pinMode(pin, INPUT_PULLUP);
+  switchMask = readSwitchMask();
+  candidateMask = switchMask;
+  Serial.printf("SWITCH_INITIAL_MASK=%s\n", maskString(switchMask));
+  if (switchMask != 0 && switchMask != 0x0F) {
+    Serial.println("SWITCH_TEST=PARTIAL_MASK_NOT_EVIDENCE_PRESENT");
+  }
 }
 
 void loop() {
@@ -111,6 +123,10 @@ void loop() {
     int64_t square = (int64_t)dx * dx + (int64_t)dy * dy + (int64_t)dz * dz;
     deltaMg = (int)sqrtf((float)square);
     prevX = x; prevY = y; prevZ = z;
+    if (now - lastAccelPrint >= 500) {
+      lastAccelPrint = now;
+      Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld\n", x, y, z);
+    }
     classifyMotion();
   }
 
@@ -123,24 +139,19 @@ void loop() {
                   ldr.peakMv - ldr.floorMv, lightState);
   }
 
-  bool reedReading = digitalRead(PIN_REED);
-  if (reedReading != reedStable) reedStable = reedReading;
+  reedStable = digitalRead(PIN_REED);
 
-  bool chainReading = digitalRead(PIN_EVIDENCE);
-  if (chainReading != chainCandidate) {
-    chainCandidate = chainReading;
+  uint8_t reading = readSwitchMask();
+  if (reading != candidateMask) {
+    candidateMask = reading;
     candidateSince = now;
   }
-  if (chainCandidate != chainStable && now - candidateSince >= 50) {
-    chainStable = chainCandidate;
-    ++chainTransitions;
-    if (chainStable) chainSeenOpen = true;
-    else chainSeenClosed = true;
-    Serial.printf("CHAIN=%s GPIO7=%d TRANSITION=%u\n",
-                  chainStable ? "OPEN" : "CLOSED", chainStable, chainTransitions);
-    if (chainSeenOpen && chainSeenClosed) {
-      Serial.println("CHAIN_STATUS=BOTH_STATES_VERIFIED; test every corner individually");
-    }
+  if (candidateMask != switchMask && now - candidateSince >= 50) {
+    switchMask = candidateMask;
+    Serial.printf("SWITCH_MASK=%s\n", maskString(switchMask));
+    if (switchMask == 0x0F) Serial.println("SWITCH_TEST=ALL_FOUR_PRESSED");
+    else if (switchMask == 0) Serial.println("SWITCH_TEST=NO_CORNER_PRESSED");
+    else Serial.println("SWITCH_TEST=PARTIAL_MASK_NOT_EVIDENCE_PRESENT");
   }
 
   if (now - lastRtc >= RTC_INTERVAL_MS) {

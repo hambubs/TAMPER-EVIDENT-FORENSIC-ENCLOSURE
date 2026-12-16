@@ -12,7 +12,7 @@ This revision replaces four earlier decisions. Do not mix documents from the old
 |---|---|---|
 | ADXL345 on `0x53`, INT1 on GPIO1 | MPU6050-compatible IMU on **`0x69`**, no interrupt, polled at 20 Hz | The ADXL345/LED failure; the fitted IMU registers work, but its live `WHO_AM_I=0x74` leaves the exact chip unverified |
 | Supervised EOLR loop on GPIO5 with 10 k/22 k/10 k | Plain reed contact on GPIO5 | One unsupervised reed is the actual fitted hardware; a three-resistor EOLR network was never built |
-| Two evidence switches in parallel | **Four corner lever switches in series** | Four corners detect lift anywhere under the platform; series means *any* released switch reads HIGH |
+| Two evidence switches in parallel, then one series chain | **Four independent corner inputs on GPIO42/41/40/39** | Partial support is measurable instead of being confused with evidence removal |
 | Internal 105 × 55 × 25 mm power bank | No internal bank; single rear USB-C service inlet | 100 g mass budget and no unverified lithium cell inside the evidence chamber |
 | Bare GL5528 with external 2.2 k/10 k divider | Fitted **4-pin GL5528 module**, `AO` only | The module already contains its divider; adding a second one would corrupt the reading |
 
@@ -57,7 +57,7 @@ module from it.
 | 4 | Green LED | GPIO → 330 Ω → LED anode; cathode → GND |
 | 5 | Lid reed | Internal pull-up; reed closed to GND = lid closed |
 | 6 | LDR `AO` | ADC1 input from the GL5528 module analog output |
-| 7 | Evidence chain | Internal pull-up; **four** switches in series to GND |
+| 39–42 | Evidence corners 4–1 | Individual inputs; LOW = that corner pressed |
 | 8 | I²C SDA | MPU6050 and DS3231 |
 | 9 | I²C SCL | MPU6050 and DS3231 |
 | 10 | SD CS | SPI2 |
@@ -87,20 +87,30 @@ The reed sits in the open-top channel of `reed_bracket_print`; the magnet is in 
 Modelled face-to-glass gap is **1.2 mm**, but pull-in/drop-out distance, magnet grade and
 magnetisation axis are **unmeasured**. Verify the real pair before sealing anything.
 
-## 6. Evidence chain — GPIO7, four switches in series
+## 6. Evidence corners — four independent inputs
 
 ```text
-GPIO7 ── SW1 ── SW2 ── SW3 ── SW4 ── GND
+SW1.C → GPIO42, SW1.NO → GND
+SW2.C → GPIO41, SW2.NO → GND
+SW3.C → GPIO40, SW3.NO → GND
+SW4.C → GPIO39, SW4.NO → GND
+All NC terminals unconnected
 ```
 
-Use each switch's **COM and NC** pair so the contact is closed while the platform/lever is at
-rest, or COM/NO with the lever held actuated by the seated platform — decide after measuring the
-actual lever geometry, and keep all four identical. All four closed → **LOW = evidence present**.
-Any single switch released → **HIGH = evidence removed**.
+Each input uses the internal pull-up. A pressed lever reads LOW; a released lever reads HIGH.
+Four inputs are required because light/small evidence may actuate only some corners. The old
+series chain would incorrectly treat that partial support as evidence removal.
 
-Series is the correct topology for four corners: a parallel arrangement would need *all four*
-corners lifted before it reported anything. The internal pull-up holds the line HIGH when the
-chain opens, so a cut wire reads as a breach rather than as "evidence present".
+Firmware mask semantics:
+
+```text
+0000 = no evidence contact
+1111 = all four corners pressed, evidence accepted
+0001–0111 = EVIDENCE_PARTIAL_MASK / EVIDENCE_PARTIAL, never silently accepted
+```
+
+Partial support is mechanically ambiguous and fails closed rather than being called evidence present.
+The actual corner mask is printed by `PINS` and `STATUS`.
 
 The platform underside is flat and rests on the four levers with a modelled **0.5 mm** gap.
 Switch body 21 × 6 × 10 mm and 3 mm terminal length are **MEASURED**. The 2 mm lever height,

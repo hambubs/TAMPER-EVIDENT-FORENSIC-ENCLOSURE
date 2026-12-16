@@ -16,7 +16,7 @@ netlist cannot express.
 - The ESP32-S3 straddles Breadboard A's centre groove because **it has factory headers on both
   sides**. Nothing else may share its terminal rows.
 - Breadboard A: ESP32-S3, microSD, I²C modules, keypad and LED resistors.
-- Breadboard B: reed lead, the four-switch series chain and the LDR module. Keeping the contact
+- Breadboard B: reed lead, four independent evidence-corner switch leads and the LDR module. Keeping the contact
   wiring away from the SPI/keypad rows makes a misplaced jumper visible instead of fatal.
 - **Only 3.3 V and GND appear on the rails.** 5 V goes point-to-point from the single external
   module to the ESP32 `5V` pin, the SD VCC (5 V modules only) and the 470 µF capacitor.
@@ -31,8 +31,8 @@ netlist cannot express.
    varies and a photograph of a different unit proves nothing about this one.
 3. Keep the 470 µF electrolytic near the 5 V entry and the three 100 nF ceramics at the MPU6050,
    DS3231 and SD supply pins. Long leads are positive on the electrolytic.
-4. Route the four-switch chain as one physical loop: GPIO7 → SW1 → SW2 → SW3 → SW4 → GND. If the
-   loop is broken anywhere, the input reads HIGH, which is the safe direction.
+4. Route each evidence corner independently: C to its GPIO (42, 41, 40, 39) and NO to GND. A
+   pressed corner reads LOW. Do not daisy-chain the switches; partial support must remain visible.
 5. The evidence phone is not part of this circuit at all. No USB data and no charging lead.
 
 ## 3. Module-by-module notes
@@ -59,11 +59,10 @@ reads LOW when the magnet holds the reed closed. Polarity does not matter. In th
 reed lies in an **open-top** channel with its leads leaving straight through the channel ends;
 bending a lead at the glass seal is the usual way these parts are broken.
 
-### Four evidence switches (GPIO7)
-All four wired identically in series, using the contact pair that is closed while the platform
-holds the levers. Series is essential: the old parallel pair only faulted when *both* switches
-opened, which would have missed three corners of a lifted phone. Test each corner individually —
-a chain that only changes when two corners move has a wiring fault.
+### Four evidence switches (GPIO42/41/40/39)
+Wire each switch with C to its own GPIO and NO to GND; leave NC open. Each input has an internal
+pull-up. Four independent inputs are required because partial support is ambiguous and must not be
+mistaken for evidence removal. `1111` is the only accepted full mask; `0001–0111` is a partial fault.
 
 ### GL5528 LDR module (GPIO6)
 `VCC` 3.3 V, `GND`, `AO` to GPIO6, `DO` open. The module already contains its divider, indicator
@@ -87,8 +86,8 @@ channel is known good before the LED is even fitted.
 
 1. 5 V–GND and 3.3 V–GND are not shorted.
 2. MPU6050 `AD0` measures 3.3 V to GND, not floating.
-3. Reed continuity through its two leads; the four-switch chain is continuous with all levers
-   pressed and open when **any single one** is released.
+3. Reed continuity through its two leads; each evidence switch shows continuity from its C to its
+   NO only while that lever is pressed, and no connection to another switch's GPIO.
 4. SD module type confirmed before its VCC is connected to anything.
 5. All module grounds common with the ESP32.
 6. No signal line tied to 5 V except the SD supply on a 5 V-rated module.

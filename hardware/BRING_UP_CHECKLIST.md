@@ -12,7 +12,7 @@ python upload_stage.py 1 --port COM6   # MPU6050 first
 python upload_stage.py 2 --port COM6   # then RTC
 python upload_stage.py 3 --port COM6   # then LDR
 python upload_stage.py 4 --port COM6   # then reed
-python upload_stage.py 5 --port COM6   # then switch chain
+python upload_stage.py 5 --port COM6   # then four independent evidence corners
 python upload_stage.py 6 --port COM6   # then keypad
 python upload_stage.py 7 --port COM6   # then LEDs with 330R resistors
 python upload_stage.py 8 --port COM6   # then SD after confirming VCC
@@ -99,18 +99,23 @@ to GND. There are no EOLR resistors in this revision.
 - [ ] Magnet removed must show `REED=OPEN`.
 - [ ] `REED_STATUS=BOTH_STATES_VERIFIED` only after both transitions are observed.
 
-## Step 5 — add evidence switches
+## Step 5 — add evidence switches as independent corner inputs
 
-Power off. Keep all accepted parts connected. Wire the series chain:
+Power off. Keep all accepted parts connected. Wire each switch with C/NO:
 
 ```text
-GPIO7 → SW1 → SW2 → SW3 → SW4 → GND
+SW1.C → GPIO42, SW1.NO → GND
+SW2.C → GPIO41, SW2.NO → GND
+SW3.C → GPIO40, SW3.NO → GND
+SW4.C → GPIO39, SW4.NO → GND
+All NC terminals unconnected
 ```
 
-- [ ] Run `python upload_stage.py 5 --port COM6`.
-- [ ] All levers pressed must show `CHAIN_CLOSED`.
-- [ ] Release each corner separately; each release alone must show `CHAIN_OPEN`.
-- [ ] Reed and LDR readings continue while the switch chain is tested.
+- [ ] Start with only SW1 and SW2 and run `python upload_stage.py 5a --port COM6`.
+- [ ] Verify each pressed corner changes its own bit from 0 to 1 without altering the other.
+- [ ] Fit SW3 and SW4, then verify `1111` only when all four are pressed.
+- [ ] Any `0001–0111` mask is partial support, not a clean evidence-present state.
+- [ ] Reed and LDR readings continue while the switch mask is tested.
 
 ## Step 6 — add keypad
 

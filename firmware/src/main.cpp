@@ -20,7 +20,11 @@
 constexpr uint8_t PIN_GREEN_LED = 4;
 constexpr uint8_t PIN_REED = 5;       // lid reed: LOW = magnet present/closed
 constexpr uint8_t PIN_LDR = 6;        // GL5528 module AO (analog only)
-constexpr uint8_t PIN_EVIDENCE = 7;   // four lever switches in series: LOW = all pressed
+// Four independent evidence-corner inputs. C/NO: each LOW = that corner pressed.
+// Individual sensing is required because a light/small object may press only a
+// subset; a series chain would mistake that partial support for evidence removal.
+constexpr uint8_t EVIDENCE_PINS[4] = {42, 41, 40, 39};
+constexpr uint8_t EVIDENCE_FULL_MASK = 0x0F;
 constexpr uint8_t PIN_SDA = 8;
 constexpr uint8_t PIN_SCL = 9;
 constexpr uint8_t PIN_SD_CS = 10;
@@ -122,7 +126,8 @@ LidState lidState = LID_OPEN;
 LidState lidCandidate = LID_OPEN;
 uint8_t lidCandidateCount = 0;
 bool evidencePresent = false;
-bool evidenceCandidate = false;
+uint8_t evidenceMask = 0;
+uint8_t evidenceCandidate = 0;
 uint32_t evidenceChangedAt = 0;
 uint32_t lastMotionLogMs = 0;
 int lightMv = 0;
@@ -653,6 +658,14 @@ void onLidChanged(LidState next) {
   }
 }
 
+uint8_t readEvidenceMask() {
+  uint8_t mask = 0;
+  for (uint8_t i = 0; i < 4; ++i) {
+    if (digitalRead(EVIDENCE_PINS[i]) == LOW) mask |= (1U << i);
+  }
+  return mask;
+}
+
 void onEvidenceChanged(bool present) {
   evidencePresent = present;
   if (state == PROVISIONING || state == RECOVERY_HOLD) {
@@ -667,6 +680,29 @@ void onEvidenceChanged(bool present) {
   } else {
     logSimple("EVIDENCE_SEATED");
   }
+}
+
+void onEvidenceMaskChanged(uint8_t mask) {
+  evidenceMask = mask;
+  bool full = mask == EVIDENCE_FULL_MASK;
+  bool partial = mask != 0 && !full;
+  if (partial) {
+    // 1–3 corners is mechanically ambiguous: never silently call it evidence
+    // present. Record the mask and fail closed unless an authorized opening is
+    // already in progress.
+    Serial.printf("EVIDENCE_PARTIAL_MASK=0x%02X\n", mask);
+    if (state == PROVISIONING || state == RECOVERY_HOLD) {
+      logSimple("EVIDENCE_PARTIAL_MASK");
+    } else if (state == AUTHORIZED_OPEN || state == CLOSED_PENDING_CONFIRM) {
+      logEvent("EVIDENCE_PARTIAL_AUTHORIZED", roleString(receiverRole),
+               roleString(currentCustodian), roleString(receiverRole));
+    } else {
+      enterHold("EVIDENCE_PARTIAL");
+    }
+    evidencePresent = false;
+    return;
+  }
+  onEvidenceChanged(full);
 }
 
 void onLightChanged(bool breach) {
@@ -723,12 +759,12 @@ void pollSensors() {
 
   if (nowMs - lastEvidencePoll >= EVIDENCE_POLL_MS) {
     lastEvidencePoll = nowMs;
-    bool candidate = digitalRead(PIN_EVIDENCE) == LOW;
+    uint8_t candidate = readEvidenceMask();
     if (candidate != evidenceCandidate) {
       evidenceCandidate = candidate;
       evidenceChangedAt = nowMs;
-    } else if (candidate != evidencePresent && nowMs - evidenceChangedAt >= EVIDENCE_CONFIRM_MS) {
-      onEvidenceChanged(candidate);
+    } else if (candidate != evidenceMask && nowMs - evidenceChangedAt >= EVIDENCE_CONFIRM_MS) {
+      onEvidenceMaskChanged(candidate);
     }
   }
 
@@ -933,14 +969,14 @@ void printI2cScan() {
 
 void printPinDiagnostics() {
   int ldrMv = analogReadMilliVolts(PIN_LDR);
-  int evidenceRaw = digitalRead(PIN_EVIDENCE);
   int reedRaw = digitalRead(PIN_REED);
+  uint8_t mask = readEvidenceMask();
   Serial.printf(
       "PINS REED_RAW=%d LID=%d LDR_MV=%d LDR_CAL=%d LDR_DIR=%d "
-      "EVIDENCE_RAW=%d EVIDENCE=%s MPU_OK=%d MPU_MG=%ld,%ld,%ld MPU_DELTA_MG=%d "
-      "RTC_OK=%d LOG=%s\n",
+      "EVIDENCE_MASK=0x%02X SW1=%d SW2=%d SW3=%d SW4=%d "
+      "MPU_OK=%d MPU_MG=%ld,%ld,%ld MPU_DELTA_MG=%d RTC_OK=%d LOG=%s\n",
       reedRaw, (int)readLid(), ldrMv, ldrCalibrated ? 1 : 0, ldrLightDirection,
-      evidenceRaw, evidenceRaw == LOW ? "ALL_PRESSED" : "ONE_OR_MORE_OPEN",
+      mask, (mask >> 3) & 1, (mask >> 2) & 1, (mask >> 1) & 1, mask & 1,
       mpuHealthy ? 1 : 0, accelMg[0], accelMg[1], accelMg[2], mpuDeltaMg,
       rtcHealthy ? 1 : 0, logHealthy ? "OK" : "FAULT");
 }
@@ -956,9 +992,9 @@ void pollSerial() {
       logSimple("TIME_SET_SERIAL");
     }
   } else if (command == "STATUS") {
-    Serial.printf("STATE=%s HOLD=%s CUSTODIAN=%c SEQ=%lu LID=%d EVIDENCE=%d LIGHT=%d LDR_CAL=%d LOG=%s\n",
+    Serial.printf("STATE=%s HOLD=%s CUSTODIAN=%c SEQ=%lu LID=%d EVIDENCE=%d MASK=0x%02X LIGHT=%d LDR_CAL=%d LOG=%s\n",
                   stateString(state), holdReason.c_str(), currentCustodian, (unsigned long)nextSeq,
-                  (int)lidState, evidencePresent, lightMv, ldrCalibrated ? 1 : 0,
+                  (int)lidState, evidencePresent, evidenceMask, lightMv, ldrCalibrated ? 1 : 0,
                   logHealthy ? "OK" : "FAULT");
   } else if (command == "PINS") {
     printPinDiagnostics();
@@ -1008,7 +1044,7 @@ void setup() {
   pinMode(PIN_GREEN_LED, OUTPUT);
   if (ENABLE_BUZZER) pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_REED, INPUT_PULLUP);
-  pinMode(PIN_EVIDENCE, INPUT_PULLUP);
+  for (uint8_t pin : EVIDENCE_PINS) pinMode(pin, INPUT_PULLUP);
   analogReadResolution(12);
 
   prefs.begin("custody", false);
@@ -1039,8 +1075,9 @@ void setup() {
   if (!rtcHealthy) enterLogFault("RTC_NOT_FOUND");
   if (rtcHealthy && rtc.lostPower()) logSimple("RTC_LOST_POWER");
 
-  evidencePresent = digitalRead(PIN_EVIDENCE) == LOW;
-  evidenceCandidate = evidencePresent;
+  evidenceMask = readEvidenceMask();
+  evidenceCandidate = evidenceMask;
+  evidencePresent = evidenceMask == EVIDENCE_FULL_MASK;
   lidState = readLid();
   lidCandidate = lidState;
   lightMv = analogReadMilliVolts(PIN_LDR);
@@ -1059,6 +1096,9 @@ void setup() {
     accelMg[2] = prevAccelMg[2];
   }
   if (!ldrCalibrated) logSimple("LDR_UNCALIBRATED");
+  if (evidenceMask != 0 && evidenceMask != EVIDENCE_FULL_MASK) {
+    logSimple("EVIDENCE_PARTIAL_MASK");
+  }
 
   bool tamper = prefs.getBool("tamper", false);
   bool fault = prefs.getBool("fault", false);

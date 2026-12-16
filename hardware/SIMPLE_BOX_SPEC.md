@@ -125,7 +125,7 @@ under the plate would have been extruded into thin air inside the tower cavity.
 Pin map and power rules are in `WIRING.md`; the jumper list is `FOLLOW_THIS_WIRING.md`;
 `breadboard_netlist.csv` (64 rows) is validated by `breadboard_checks.py` against the firmware's
 own constants. MPU6050 at **0x69** (`AD0` to 3.3 V) with DS3231 at `0x68`, reed on GPIO5, **four
-switches in series** on GPIO7, LDR `AO` on GPIO6, LEDs on GPIO4/47 with 330 Ω (3.94 mA).
+independent evidence-corner inputs** on GPIO42/41/40/39, LDR `AO` on GPIO6, LEDs on GPIO4/47 with 330 Ω (3.94 mA).
 
 Firmware builds: **RAM 7.6 % (24 936 B), Flash 12.3 % (410 638 B)**. Three audit fixes are in:
 `BOOT` is written before `setupMpu()` so an absent MPU cannot suppress the boot record; the hold
