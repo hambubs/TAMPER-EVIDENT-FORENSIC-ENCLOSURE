@@ -15,6 +15,8 @@ uint8_t identity = 0;
 long prevX = 0, prevY = 0, prevZ = 0;
 bool havePrevious = false;
 int deltaMg = 0;
+int previousSecond = -1;
+bool rtcTicking = false;
 const char* motionClass = "UNKNOWN";
 const char* previousClass = "UNKNOWN";
 uint32_t lastSample = 0;
@@ -94,10 +96,17 @@ void loop() {
       Serial.println("RTC_STATUS=READ_FAILED; custody timeline unavailable");
       return;
     }
+    uint8_t second = fromBcd(data[0] & 0x7F);
+    if (previousSecond >= 0 && second != previousSecond) {
+      if (!rtcTicking) Serial.println("RTC_STATUS=TICKING");
+      rtcTicking = true;
+    }
+    previousSecond = second;
     Serial.printf("CUSTODY_RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d MOTION=%s DELTA_MG=%d\n",
                   fromBcd(data[6]), fromBcd(data[5] & 0x1F),
                   fromBcd(data[4] & 0x3F), fromBcd(data[2] & 0x3F),
-                  fromBcd(data[1] & 0x7F), fromBcd(data[0] & 0x7F),
+                  fromBcd(data[1] & 0x7F), second,
                   rtcValid(data), motionClass, deltaMg);
+    if (!rtcTicking) Serial.println("RTC_STATUS=WAITING_FOR_SECOND_TO_ADVANCE");
   }
 }
