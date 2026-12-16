@@ -83,3 +83,25 @@ Result: **RTC `0x68` ACKs and the seconds register advances; MPU remains active.
 exposes an additional device at `0x57`, which is not explained by any repo document and is
 therefore left **UNVERIFIED** as a possible module-resident EEPROM. It does not block RTC reading
 or ticking. Confirm the physical DS3231 module for an EEPROM chip or remove it before using Stage 3.
+
+## Stage 03 — LDR + RTC + MPU, 16 Dec 2026
+
+Program: Stage 03 cumulative with the corrected RTC debug bus on `SDA=GPIO1`, `SCL=GPIO46`.
+LDR connected `VCC=3V3 GND AO=GPIO6 DO=open`. MPU unchanged.
+
+```text
+MPU_BUS_FOUND=0x69
+RTC_BUS_FOUND=0x57
+RTC_BUS_FOUND=0x68
+RTC_STATUS=ACK_AT_0x68
+CUSTODY_TIMELINE=RTC_VALID
+MOTION_CLASS=STABLE
+LDR_MV=865 FLOOR=865 PEAK=865 SPAN=0 LIGHT=DARK
+LDR_MV=876 FLOOR=865 PEAK=876 SPAN=11 LIGHT=DARK
+CUSTODY_RTC_TIME=2000-01-01 00:01:27 VALID=1 MOTION=STABLE LIGHT=DARK
+```
+
+Result: **LDR is connected and analog reads are stable, but Stage 3 is not yet PASS.** The recorded
+window had only an 11 mV span while simply idle, so `LDR_STATUS=RESPONSIVE` was not observed. The
+required live test is still: cover and uncover the LDR and record a span exceeding 200 mV.
+No final LDR thresholds may be stored from this capture.
