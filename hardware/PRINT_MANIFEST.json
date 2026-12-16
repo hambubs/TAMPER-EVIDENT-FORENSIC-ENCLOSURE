@@ -1,0 +1,74 @@
+{
+  "design": "simple_evidence_box.scad",
+  "process": "abs_functional",
+  "filament": "wol3d ABS",
+  "nozzle_mm": 0.6,
+  "layer_height_mm": 0.24,
+  "sliced_total_grams_including_brim": 92.92,
+  "physical_fit_or_weighed_mass_verified": false,
+  "parts": [
+    {
+      "order": 1,
+      "part": "base",
+      "grams_sliced": 47.91,
+      "gcode": "simple_abs_slice/base/plate_1.gcode",
+      "stl": "simple_stl/base.stl",
+      "gcode_sha256": "08539257f2de04f88e2e47af2cf6cecde23dac8a74d2b7cc933f2be4ae93e530",
+      "stl_sha256": "7274dfcf1ee3d2ae2b629a407f0e51caf33244f7674b114ae242ae1067a7b2d4"
+    },
+    {
+      "order": 2,
+      "part": "platform_print",
+      "grams_sliced": 14.4,
+      "gcode": "simple_abs_slice/platform_print/plate_1.gcode",
+      "stl": "simple_stl/platform_print.stl",
+      "gcode_sha256": "7008a20a2962638fecf7a9c13a7c5498719f76e7059caafce0cca36f2c3aa150",
+      "stl_sha256": "02a03071e348d1790c1eb39cdc259dd3d2c4874f1beea211eeee34a530b3fbe8"
+    },
+    {
+      "order": 3,
+      "part": "lid_print",
+      "grams_sliced": 17.75,
+      "gcode": "simple_abs_slice/lid_print/plate_1.gcode",
+      "stl": "simple_stl/lid_print.stl",
+      "gcode_sha256": "256ef077e1a1973e48a21467fa5f7857bbb3f894d8996c9b29a08d9f0ad8c4e5",
+      "stl_sha256": "5f7ae9cc7ffbe088afae5fa8b7d01b674aabe76866793dfdfc3690a22f83ed1a"
+    },
+    {
+      "order": 4,
+      "part": "keypad_backer",
+      "grams_sliced": 6.79,
+      "gcode": "simple_abs_slice/keypad_backer/plate_1.gcode",
+      "stl": "simple_stl/keypad_backer.stl",
+      "gcode_sha256": "7dad5b71e65b1198e1351caab4b9a4325c8a34ea53cd8d4191167fdf8fd41adf",
+      "stl_sha256": "8f39473853015e97b1160eb7518ff9ec825d006a46e8d11f7fa058cf1e0aad54"
+    },
+    {
+      "order": 5,
+      "part": "keypad_bezel",
+      "grams_sliced": 2.81,
+      "gcode": "simple_abs_slice/keypad_bezel/plate_1.gcode",
+      "stl": "simple_stl/keypad_bezel.stl",
+      "gcode_sha256": "9243db6148e2709ba0a3e974fc9a196ab807271d700de93d064ed798043086c7",
+      "stl_sha256": "6f4cb129da8359735fb20d5abe83a44c5e9e002cd7d546f67d35c65fb3fa5a38"
+    },
+    {
+      "order": 6,
+      "part": "reed_bracket_print",
+      "grams_sliced": 1.65,
+      "gcode": "simple_abs_slice/reed_bracket_print/plate_1.gcode",
+      "stl": "simple_stl/reed_bracket_print.stl",
+      "gcode_sha256": "7524c0b789639d223645bfa157c20234239cd804af12b7206fa78b32685a07c1",
+      "stl_sha256": "a869206b72083816bb285865011a4b98ff7dfa80ca7b11afdc3a1eb9e3c8a7bd"
+    },
+    {
+      "order": 7,
+      "part": "ldr_tray_print",
+      "grams_sliced": 1.61,
+      "gcode": "simple_abs_slice/ldr_tray_print/plate_1.gcode",
+      "stl": "simple_stl/ldr_tray_print.stl",
+      "gcode_sha256": "3cbd87d774ea9e7beff33d0395a7c9c539710d3501c8c75f414eecc67c7a4893",
+      "stl_sha256": "25ec116fca850e4d580add38c5c1b96baebb71b300ca9cbce3d54729ea073fc6"
+    }
+  ]
+}
