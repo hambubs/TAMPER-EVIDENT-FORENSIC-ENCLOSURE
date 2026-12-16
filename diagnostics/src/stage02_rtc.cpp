@@ -36,7 +36,7 @@ void classifyMotion() {
 
 void setup() {
   stageBoot("STAGE02_CUMULATIVE  custody: RTC time + MPU motion",
-            "MPU stays wired. Add RTC on separate I2C debug pins: SDA=GPIO1 SCL=GPIO2; SQW/32K/BAT open.");
+            "MPU stays wired. Add RTC on separate I2C debug pins: SDA=GPIO1 SCL=GPIO46; SQW/32K/BAT open.");
   scanI2cBuses();
   mpuOk = mpuInit();
   if (mpuOk) {

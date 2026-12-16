@@ -4,7 +4,7 @@
 
 Each stage is a cumulative uploadable program: it re-checks the accepted parts and adds the next
 part so the final enclosure behaviour is built incrementally. For debug bring-up, the RTC is on a
-separate I2C bus (`SDA=GPIO1`, `SCL=GPIO2`) while the MPU stays on `SDA=GPIO8`, `SCL=GPIO9`.
+separate I2C bus (`SDA=GPIO1`, `SCL=GPIO46`) while the MPU stays on `SDA=GPIO8`, `SCL=GPIO9`.
 Unrelated GPIOs remain inputs. From `diagnostics/`:
 
 ```powershell
@@ -68,7 +68,7 @@ Power off. Connect only:
 ## Step 2 — add DS3231 RTC on the debug-only second I2C bus
 
 Power off. Keep the MPU on GPIO8/GPIO9. Rewire the RTC to:
-`VCC→3V3`, `GND`, `SDA→GPIO1`, `SCL→GPIO2`; `SQW/32K/BAT` open, no coin cell yet.
+`VCC→3V3`, `GND`, `SDA→GPIO1`, `SCL→GPIO46`; `SQW/32K/BAT` open, no coin cell yet.
 
 - [ ] `MPU_BUS_FOUND=0x69` and `RTC_BUS_FOUND=0x68`. Any other result: stop.
 - [ ] `RTC_STATUS=ACK_AT_0x68` and a valid `CUSTODY_RTC_TIME`.

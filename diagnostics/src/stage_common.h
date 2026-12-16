@@ -6,14 +6,13 @@
 // COM6 is the CH343 USB-UART bridge, not the ESP32 native USB CDC port.
 #define Serial Serial0
 
-// MPU stays on the primary I2C bus. The RTC is moved to a SECOND hardware I2C
-// bus for debug isolation. GPIO3 is NOT header-exposed on the ESP32-S3
-// DevKitC-1, so GPIO1/GPIO2 are used. GPIO2 is the planned keypad column and
-// is reserved here only while keypads are not connected.
+// MPU stays on the primary I2C bus. RTC uses a SECOND hardware I2C bus for
+// debug isolation: GPIO1 + GPIO46. Espressif ESP32-S3-DevKitC-1 user guide lists
+// GPIO46 on J1 as I/O/T, and it is not used by any planned enclosure signal.
 constexpr uint8_t PIN_MPU_SDA = 8;
 constexpr uint8_t PIN_MPU_SCL = 9;
 constexpr uint8_t PIN_RTC_SDA = 1;
-constexpr uint8_t PIN_RTC_SCL = 2;
+constexpr uint8_t PIN_RTC_SCL = 46;
 
 constexpr uint8_t PIN_GREEN = 4;
 constexpr uint8_t PIN_REED = 5;
@@ -29,7 +28,7 @@ constexpr uint8_t PIN_RED = 47;
 
 constexpr uint8_t SAFE_INPUT_PINS[] = {
   4, 47, 1, 2, 5, 6, 7, 8, 9, 10,
-  11, 12, 13, 14, 15, 16, 17, 18, 21,
+  11, 12, 13, 14, 15, 16, 17, 18, 21, 46,
 };
 
 void allProjectPinsInput() {

@@ -2,7 +2,7 @@
 
 Each environment uploads a **cumulative** program. Stage 2 tests MPU + RTC custody behaviour, Stage 3 tests MPU + RTC + LDR, and later stages continue building toward the final enclosure firmware. Every program starts with all unrelated project GPIOs as inputs. There is no `AUTO` output-toggling test in this project.
 
-For debug bring-up, the MPU and RTC are intentionally on **separate I²C buses**: MPU `SDA=GPIO8`, `SCL=GPIO9`; RTC `SDA=GPIO1`, `SCL=GPIO2`. This isolates bus faults. Non-I²C parts use separate GPIOs.
+For debug bring-up, the MPU and RTC are intentionally on **separate I²C buses**: MPU `SDA=GPIO8`, `SCL=GPIO9`; RTC `SDA=GPIO1`, `SCL=GPIO46`. This isolates bus faults. Non-I²C parts use separate GPIOs.
 
 ## Run a stage
 
@@ -20,16 +20,16 @@ uploads and opens the 115200-baud serial monitor. Close the monitor with `Ctrl+]
 **Unplug USB and external 5 V before every wiring change.** Keep the successfully tested modules
 connected when moving to the next stage, but do not change wiring while powered.
 
-| Stage | Added component and exact wiring | Pass evidence |
+| Stage | Cumulative behavior and exact wiring | Pass evidence |
 |---:|---|---|
 | 1 | MPU-only: `VCC=3V3 GND SDA=8 SCL=9 AD0=3V3`; `INT/XCL/XDA` open | `0x69` found; ID printed; acceleration changes when tilted |
-| 2 | Add RTC on separate debug I2C while keeping MPU: RTC `VCC=3V3 GND SDA=GPIO1 SCL=GPIO2`; no coin cell | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `RTC_STATUS=ACK_AT_0x68`, `RTC_STATUS=TICKING`, valid `CUSTODY_RTC_TIME`, MPU motion class changes when handled. An extra `0x57` device must be explained before final integration. |
-| 3 | Add LDR while keeping MPU + RTC: LDR `VCC=3V3 GND AO=6`; `DO` open | `MPU_BUS=0x69`, `RTC_BUS=0x68`, `LDR_MV` changes and span exceeds 200 mV when covered/uncovered |
-| 4 | Reed: one lead GPIO5, other GND | Magnet present gives `REED=CLOSED`; removed gives `REED=OPEN`; both seen |
-| 5 | Switches: `GPIO7-SW1-SW2-SW3-SW4-GND` | All pressed = `CHAIN_CLOSED`; each corner alone gives `CHAIN_OPEN` |
-| 6 | Keypad: rows `14 15 16 17`; columns `2 18 21`; C4 open | Every key produces one `KEY_DOWN` and `KEY_UP` |
-| 7 | Green GPIO4 and red GPIO47, each through a **measured 330 Ω series resistor** | `G`, `R`, `B`, `O`, `A` commands control the correct LED |
-| 8 | microSD: `CS=10 MOSI=11 SCK=12 MISO=13 GND`; VCC chosen by module type | `SD_STATUS=WRITE_READ_OK` and matching last record |
+| 2 | Keep MPU; add RTC on separate I2C bus: RTC `VCC=3V3 GND SDA=GPIO1 SCL=GPIO46`; no coin cell | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `RTC_STATUS=ACK_AT_0x68`, `RTC_STATUS=TICKING`, valid `CUSTODY_RTC_TIME`, MPU motion class changes when handled. An extra `0x57` device must be explained before final integration. |
+| 3 | Keep MPU + RTC; add LDR: `VCC=3V3 GND AO=6`; `DO` open | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `LDR_MV` changes and span exceeds 200 mV when covered/uncovered |
+| 4 | Keep MPU + RTC + LDR; add reed: one lead GPIO5, other GND | Magnet present gives `REED=CLOSED`; removed gives `REED=OPEN`; both seen while RTC/MPU/LDR continue |
+| 5 | Keep MPU + RTC + LDR + reed; add switch chain `GPIO7-SW1-SW2-SW3-SW4-GND` | All pressed = `CHAIN_CLOSED`; each corner alone gives `CHAIN_OPEN`; RTC/MPU/LDR/reed continue |
+| 6 | Keep MPU + RTC + LDR + reed + switches; add keypad rows `14 15 16 17`, columns `2 18 21`, C4 open | Every key produces one `KEY_DOWN` and `KEY_UP` while custody status continues |
+| 7 | Keep all prior sensors/keypad; add green GPIO4 and red GPIO47, each through a measured **330 Ω series resistor** | `G`, `R`, `B`, `O`, `A` commands control the correct LED while custody status continues |
+| 8 | Keep all prior parts; add microSD `CS=10 MOSI=11 SCK=12 MISO=13 GND`, VCC chosen by module type | `SD_STATUS=WRITE_READ_OK`, matching last record, and cumulative custody status continues |
 
 ## MPU identity warning
 

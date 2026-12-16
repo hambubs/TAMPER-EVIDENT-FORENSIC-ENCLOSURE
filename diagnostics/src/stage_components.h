@@ -53,3 +53,21 @@ bool rtcValid(const uint8_t data[7]) {
   return second <= 59 && minute <= 59 && hour <= 23 &&
          day >= 1 && day <= 31 && month >= 1 && month <= 12;
 }
+
+struct LdrState {
+  int floorMv = 10000;
+  int peakMv = -1;
+  bool responsive = false;
+};
+
+constexpr int LDR_SPAN_MIN_MV = 200;  // same minimum usable span as final firmware
+
+// Supporting light indicator only: not proof of opening.
+const char* ldrUpdate(LdrState& state, int mv) {
+  state.floorMv = min(state.floorMv, mv);
+  state.peakMv = max(state.peakMv, mv);
+  int span = state.peakMv - state.floorMv;
+  if (span >= LDR_SPAN_MIN_MV) state.responsive = true;
+  return (state.responsive && mv >= state.floorMv + LDR_SPAN_MIN_MV)
+         ? "BRIGHT_POSSIBLE" : "DARK";
+}
