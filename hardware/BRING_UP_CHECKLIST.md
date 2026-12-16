@@ -89,20 +89,30 @@ Power off. Keep MPU and RTC connected. Rewire RTC if needed so the debug RTC bus
 - [ ] Cover and uncover the LDR; `LDR_MV` must move and `LDR_STATUS=RESPONSIVE` requires a span above 200 mV.
 - [ ] Do not calibrate final thresholds until the module is in the enclosure and the lid can be closed.
 
-## Step 4 — add evidence switches
+## Step 4 — add reed
 
-Power off. Keep MPU, RTC, LDR and any accepted parts connected. Wire the series chain:
+Power off. Keep MPU, RTC and LDR connected. Connect the reed with one lead to GPIO5 and the other
+to GND. There are no EOLR resistors in this revision.
+
+- [ ] Run `python upload_stage.py 4 --port COM6`.
+- [ ] Magnet present must show `REED=CLOSED`.
+- [ ] Magnet removed must show `REED=OPEN`.
+- [ ] `REED_STATUS=BOTH_STATES_VERIFIED` only after both transitions are observed.
+
+## Step 5 — add evidence switches
+
+Power off. Keep all accepted parts connected. Wire the series chain:
 
 ```text
 GPIO7 → SW1 → SW2 → SW3 → SW4 → GND
 ```
 
-- [ ] Run `python upload_stage.py 4 --port COM6`.
+- [ ] Run `python upload_stage.py 5 --port COM6`.
 - [ ] All levers pressed must show `CHAIN_CLOSED`.
 - [ ] Release each corner separately; each release alone must show `CHAIN_OPEN`.
 - [ ] Reed and LDR readings continue while the switch chain is tested.
 
-## Step 5 — add keypad
+## Step 6 — add keypad
 
 Power off. Keep all accepted parts connected. Connect rows and columns:
 
@@ -112,20 +122,10 @@ Columns 2, 18, 21
 Fourth column open
 ```
 
-- [ ] Run `python upload_stage.py 5 --port COM6`.
+- [ ] Run `python upload_stage.py 6 --port COM6`.
 - [ ] Press and release each of the 12 keys.
 - [ ] Every key must produce one `KEY_DOWN` and one `KEY_UP`.
 - [ ] Custody time, motion, light, reed and switch chain readings must continue.
-
-## Step 6 — add reed
-
-Power off. Keep all accepted parts connected. Connect the reed with one lead to GPIO5 and the other
-to GND. There are no EOLR resistors in this revision.
-
-- [ ] Run `python upload_stage.py 6 --port COM6`.
-- [ ] Magnet present must show `REED=CLOSED`.
-- [ ] Magnet removed must show `REED=OPEN`.
-- [ ] `REED_STATUS=BOTH_STATES_VERIFIED` only after both transitions are observed.
 
 ## Step 7 — add LEDs with measured series resistors
 
