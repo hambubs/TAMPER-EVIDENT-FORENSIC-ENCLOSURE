@@ -17,7 +17,8 @@ STAGES = {
     2: ("stage02_rtc", "Add DS3231 RTC"),
     3: ("stage03_ldr", "Add LDR module AO to GPIO6"),
     4: ("stage04_reed", "Add reed to GPIO5 and GND"),
-    5: ("stage05_switches", "Add four-switch series chain to GPIO7"),
+    5: ("stage05_switches", "Add four-switch series chain on GPIO7"),
+    "5a": ("stage05_two_switches", "Test SW1 GPIO42 and SW2 GPIO41 individually before adding more switches"),
     6: ("stage06_keypad", "Add keypad rows 14-17 and columns 2/18/21"),
     7: ("stage07_leds", "Add LEDs with measured 330 ohm series resistors"),
     8: ("stage08_sd", "Add microSD only after choosing the correct VCC"),
@@ -26,11 +27,14 @@ STAGES = {
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", type=int, choices=sorted(STAGES))
+    parser.add_argument("stage", help="Stage number, or 5a for the two-switch partial test")
     parser.add_argument("--port", default="COM6")
     parser.add_argument("--no-monitor", action="store_true")
     args = parser.parse_args()
-    environment, description = STAGES[args.stage]
+    key = int(args.stage) if args.stage.isdigit() else args.stage.strip()
+    if key not in STAGES:
+        parser.error(f"unknown stage {args.stage!r}")
+    environment, description = STAGES[key]
     print(f"STAGE {args.stage}: {description}")
     print("Power off before changing wiring. Never run a GPIO AUTO test with modules attached.")
 

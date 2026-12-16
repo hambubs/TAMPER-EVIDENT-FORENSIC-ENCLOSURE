@@ -24,6 +24,7 @@ bool reedSeenOpen = false;
 bool reedSeenClosed = false;
 
 uint32_t lastSample = 0;
+uint32_t lastAccelPrint = 0;
 uint32_t lastRtc = 0;
 uint32_t lastLdr = 0;
 uint32_t lastBeat = 0;
@@ -107,6 +108,10 @@ void loop() {
     int64_t square = (int64_t)dx * dx + (int64_t)dy * dy + (int64_t)dz * dz;
     deltaMg = (int)sqrtf((float)square);
     prevX = x; prevY = y; prevZ = z;
+    if (now - lastAccelPrint >= 500) {
+      lastAccelPrint = now;
+      Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld\n", x, y, z);
+    }
     classifyMotion();
   }
 

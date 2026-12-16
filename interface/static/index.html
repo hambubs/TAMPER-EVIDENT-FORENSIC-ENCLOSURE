@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFIS 26MSDFR022 · Live Custody Console</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1020; --panel:#121a2d; --line:#2a3650; --text:#e8edf7; --muted:#93a4c0; --good:#43d98a; --warn:#f5b84b; --bad:#ff6874; --accent:#67a5ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 28px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
+  h1 { font-size:20px; margin:0; letter-spacing:.02em; }
+  .sub { color:var(--muted); font-size:13px; }
+  .pill { display:inline-flex; align-items:center; gap:7px; padding:7px 11px; border:1px solid var(--line); border-radius:999px; background:#0e1628; font-size:12px; color:var(--muted); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--bad); }
+  .dot.ok { background:var(--good); }
+  main { padding:22px 28px; display:grid; grid-template-columns:minmax(360px,1.05fr) minmax(400px,1fr); gap:20px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 12px 40px #0004; }
+  h2 { margin:0 0 12px; font-size:15px; font-weight:650; }
+  .canvas-wrap { position:relative; min-height:340px; border-radius:12px; background:radial-gradient(circle at 50% 40%,#1b2d51,#0b1122 72%); border:1px solid #253657; overflow:hidden; }
+  canvas { width:100%; height:340px; display:block; }
+  .angles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
+  .angle { border:1px solid var(--line); border-radius:10px; padding:10px; background:#0d1527; }
+  .angle strong { display:block; font-size:22px; margin-top:4px; }
+  .angle span { color:var(--muted); font-size:12px; }
+  .note { margin-top:12px; padding:11px 12px; border-radius:10px; background:#111d34; color:var(--muted); font-size:12px; line-height:1.55; border-left:3px solid var(--accent); }
+  .note.warn { border-left-color:var(--warn); }
+  .note.bad { border-left-color:var(--bad); }
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .card { border:1px solid var(--line); background:#0e1628; border-radius:12px; padding:12px; min-height:86px; }
+  .label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .value { margin-top:7px; font-size:18px; font-weight:650; overflow-wrap:anywhere; }
+  .value.small { font-size:14px; font-weight:550; }
+  .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); } .muted { color:var(--muted); }
+  .wide { grid-column:1/-1; }
+  pre { margin:0; height:190px; overflow:auto; padding:12px; background:#080d1a; border-radius:10px; border:1px solid var(--line); color:#a7b9d6; font:11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; }
+  footer { padding:0 28px 22px; color:var(--muted); font-size:12px; line-height:1.6; }
+  @media (max-width:980px) { main { grid-template-columns:1fr; padding:16px; } header,footer { padding-left:16px; padding-right:16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>DFIS 26MSDFR022 · Live Custody Console</h1><div class="sub">Local serial fusion · MPU + RTC + LDR + reed + evidence inputs</div></div>
+  <span class="pill"><span id="connectionDot" class="dot"></span><span id="connection">Disconnected</span></span>
+  <span class="pill" id="port">COM6</span>
+  <span class="pill" id="stage">NO_DATA</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>Enclosure orientation</h2>
+    <div class="canvas-wrap"><canvas id="box" width="760" height="360"></canvas></div>
+    <div class="angles">
+      <div class="angle"><span>Roll (about X)</span><strong id="roll">—</strong></div>
+      <div class="angle"><span>Pitch (about Y)</span><strong id="pitch">—</strong></div>
+      <div class="angle"><span>Direction facing</span><strong>—</strong></div>
+    </div>
+    <div id="orientationNote" class="note">Waiting for acceleration samples.</div>
+  </section>
+  <section class="panel">
+    <h2>Fused sensor state</h2>
+    <div class="grid">
+      <div class="card"><div class="label">MPU acceleration · mg</div><div id="accel" class="value small">—</div></div>
+      <div class="card"><div class="label">Motion</div><div id="motion" class="value">—</div></div>
+      <div class="card"><div class="label">RTC time (device)</div><div id="rtc" class="value small">—</div></div>
+      <div class="card"><div class="label">Light breach</div><div id="light" class="value">—</div></div>
+      <div class="card"><div class="label">Lid reed</div><div id="reed" class="value">—</div></div>
+      <div class="card"><div class="label">Evidence switches</div><div id="switches" class="value">—</div></div>
+      <div class="card"><div class="label">LDR millivolts / span</div><div id="ldr" class="value small">—</div></div>
+      <div class="card"><div class="label">Keypad</div><div id="key" class="value">—</div></div>
+      <div class="card"><div class="label">MPU identity</div><div id="identity" class="value small">UNVERIFIED</div></div>
+      <div class="card"><div class="label">SD / LEDs</div><div id="aux" class="value small">—</div></div>
+    </div>
+  </section>
+  <section class="panel wide">
+    <h2>Recent serial evidence</h2>
+    <pre id="log">Waiting for COM6…</pre>
+  </section>
+</main>
+<footer>
+  Accelerometer-only roll/pitch. No yaw/heading is available without a magnetometer. During handling,
+  acceleration is not pure gravity, so the tilt display is held instead of inventing an orientation.
+  MPU identity is unverified (0x74) and angles are uncalibrated. The RTC may still show its reset date.
+  Dashboard is local-only; it does not transmit custody data.
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+let lastStable = {roll: 0, pitch: 0};
+let current = null;
+
+function fmt(value, digits=1) { return value === null || value === undefined ? '—' : Number(value).toFixed(digits) + '°'; }
+function tone(value) {
+  if (['STABLE','CLOSED','DARK','TICKING','WRITE_READ_OK'].includes(value)) return 'good';
+  if (['OPEN','BRIGHT_POSSIBLE','HANDLED','IMPACT_POSSIBLE','NO_ACK'].includes(value)) return 'bad';
+  return 'warn';
+}
+async function poll() {
+  try {
+    const response = await fetch('/api/state', {cache:'no-store'});
+    current = await response.json();
+    renderState(current);
+  } catch (error) {
+    $('connection').textContent = 'Dashboard server unavailable';
+  } finally {
+    setTimeout(poll, 500);
+  }
+}
+function renderState(s) {
+  const fresh = s.age_seconds !== null && s.age_seconds < 3;
+  $('connectionDot').className = 'dot' + (s.connected && fresh ? ' ok' : '');
+  $('connection').textContent = s.connected ? (fresh ? 'Live serial data' : 'Port open, data stale') : 'Disconnected';
+  $('port').textContent = s.port;
+  $('stage').textContent = s.stage;
+  $('accel').textContent = s.accel_mg.join(', ');
+  $('motion').textContent = `${s.motion} · Δ ${s.delta_mg} mg`;
+  $('motion').className = 'value ' + tone(s.motion);
+  $('rtc').textContent = s.rtc_time + (s.rtc_valid ? '' : ' · invalid');
+  $('light').textContent = s.light;
+  $('light').className = 'value ' + tone(s.light);
+  $('reed').textContent = s.reed;
+  $('reed').className = 'value ' + tone(s.reed);
+  $('switches').textContent = `${s.switch_mask} · ${s.chain}`;
+  $('ldr').textContent = `${s.ldr_mv} mV · span ${s.ldr_span} mV`;
+  $('key').textContent = s.key;
+  $('identity').textContent = s.mpu_identity;
+  $('aux').textContent = `SD: ${s.sd} · LEDs: ${s.leds}`;
+  $('log').textContent = s.log.join('\n');
+  $('log').scrollTop = $('log').scrollHeight;
+
+  const o = s.orientation;
+  const note = $('orientationNote');
+  if (o.valid) {
+    lastStable = {roll:o.roll_deg, pitch:o.pitch_deg};
+    $('roll').textContent = fmt(o.roll_deg);
+    $('pitch').textContent = fmt(o.pitch_deg);
+    note.textContent = 'Static tilt estimate. Yaw unavailable (no magnetometer). Angles uncalibrated.';
+    note.className = 'note';
+  } else {
+    $('roll').textContent = fmt(lastStable.roll) + ' held';
+    $('pitch').textContent = fmt(lastStable.pitch) + ' held';
+    note.textContent = o.reason + '. Last stable orientation is held; no angle is fabricated.';
+    note.className = 'note warn';
+  }
+  drawBox(lastStable.roll, lastStable.pitch, o.valid, s);
+}
+
+function drawBox(rollDeg, pitchDeg, valid, s) {
+  const c = $('box'), ctx = c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  const roll = rollDeg * Math.PI / 180, pitch = pitchDeg * Math.PI / 180;
+  const cosR=Math.cos(roll), sinR=Math.sin(roll), cosP=Math.cos(pitch), sinP=Math.sin(pitch);
+  const rotate = p => {
+    const y = p[1]*cosR - p[2]*sinR;
+    const z = p[1]*sinR + p[2]*cosR;
+    const x = p[0]*cosP + z*sinP;
+    const z2 = -p[0]*sinP + z*cosP;
+    return [x,y,z2];
+  };
+  const vertices = [[-1,-.58,-.42],[1,-.58,-.42],[1,.58,-.42],[-1,.58,-.42],[-1,-.58,.42],[1,-.58,.42],[1,.58,.42],[-1,.58,.42]].map(rotate);
+  const faces = [[0,1,2,3],[4,5,6,7],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]];
+  const project = p => [c.width/2 + p[0]*155, c.height/2 + p[1]*95 - p[2]*45];
+  const facesWithDepth = faces.map((face,index) => {
+    const z = face.reduce((sum,v) => sum + vertices[v][2],0)/4;
+    return {face,index,z};
+  }).sort((a,b) => a.z-b.z);
+  const colors = valid ? ['#263d6b','#2c5d91','#367cb0','#326da0','#284f7e','#2b669d'] : ['#343c50','#3a4357','#434b5d','#3b465b','#333e52','#3a4458'];
+  for (const item of facesWithDepth) {
+    const face = item.face;
+    ctx.beginPath();
+    const first = project(vertices[face[0]]); ctx.moveTo(first[0],first[1]);
+    for (let i=1;i<face.length;i++) { const p=project(vertices[face[i]]); ctx.lineTo(p[0],p[1]); }
+    ctx.closePath(); ctx.fillStyle=colors[item.index]; ctx.fill();
+    ctx.strokeStyle = valid ? '#82c4ff' : '#79859a'; ctx.lineWidth=1.4; ctx.stroke();
+  }
+  ctx.fillStyle = '#9fb6d9'; ctx.font='12px ui-monospace, monospace';
+  ctx.fillText('Heading fixed: yaw unobservable', 16, c.height-18);
+}
+poll();
+</script>
+</body>
+</html>
