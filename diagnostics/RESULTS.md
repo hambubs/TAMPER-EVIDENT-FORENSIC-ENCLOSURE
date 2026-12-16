@@ -107,3 +107,23 @@ near 2997 mV, giving a observed span of 1401–1479 mV, well above the required 
 and `MOTION_CLASS` changed during handling, so the cumulative behavior worked.
 This is a span/response test only; final threshold values must still be recorded in the enclosure
 position.
+
+## Stage 04 — Reed + RTC + MPU + LDR, 16 Dec 2026
+
+Program: Stage 04 cumulative with the reed on `GPIO5` and `GND`.
+
+Key live evidence:
+
+```text
+LDR_MV=1580 FLOOR=1401 PEAK=3056 SPAN=1655
+LDR_STATUS=RESPONSIVE
+CUSTODY_RTC_TIME=2000-01-01 00:01:32 VALID=1 MOTION=STABLE LIGHT=DARK REED=OPEN
+REED=CLOSED GPIO5=0
+REED_STATUS=BOTH_STATES_VERIFIED
+REED=OPEN GPIO5=1
+CUSTODY_RTC_TIME=2000-01-01 00:01:50 VALID=1 MOTION=STABLE LIGHT=DARK REED=OPEN
+```
+
+Result: **STAGE 4 PASS.** The reed changed between `OPEN` and `CLOSED` with the magnet, and
+`REED_STATUS=BOTH_STATES_VERIFIED` was printed. The cumulative RTC, MPU and LDR readings continued
+during the reed test. Reed closure polarity is confirmed as GPIO5 LOW when the magnet is present.
