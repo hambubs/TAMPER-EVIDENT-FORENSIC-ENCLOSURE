@@ -16,3 +16,4 @@ archive/
 # Machine-specific Orca output contains absolute local paths
 hardware/*_slice_results.json
 hardware/orca_lightweight/
+*.lnk
