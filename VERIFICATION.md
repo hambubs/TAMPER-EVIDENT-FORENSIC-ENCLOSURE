@@ -16,8 +16,8 @@ Result: **ALL DERIVED COMPACT-BOX CHECKS PASSED** (44 derived checks, 12 collisi
 |---|---:|---|
 | Base / overall / bezel-top height | 45 / 46.2 / 47.88 mm | SCAD parameters |
 | Evidence headroom above a 155 × 75 × 16 mm phone | 9.80 mm | `base_h − (platform_z + platform_t + evidence_z)` |
-| Lever tip below platform underside | 17.50 vs 17.80 mm limit | tower plate 7.5 + body 8 + lever 2 |
-| Switch body clearance in tower | 0.60 mm per axis | 24 × 14 tower − 2 × 1.2 wall − 21 × 11 body |
+| Lever tip below platform underside | 17.50 vs 17.80 mm limit | tower plate 5.5 + body 10 + lever 2 |
+| Switch body clearance in tower | 0.60 mm per axis | 24 × 9 mm tower − 2 × 1.2 mm wall − 21 × 6 mm body |
 | Clip hook engagement / axial play | 0.60 / 0.05 mm | rib 0.8 projection vs 0.9 ledge |
 | Magnet face to reed glass | 1.20 mm | 40.80 − (36.60 + 3.00) |
 | Reed channel floor / open top | 0.60 mm / 0.00 mm | no printable 0.2 mm roof remains |
@@ -32,7 +32,7 @@ Result: **ALL DERIVED COMPACT-BOX CHECKS PASSED** (44 derived checks, 12 collisi
 | Solid volume / conservative ABS bound | 83 807.85 mm³ / 87.16 g | mesh volume × 1.04 g/cm³ |
 
 Mesh quality (all parts): **0 degenerate triangles, 0 non-manifold edges**, positive volume, inside
-the 205 × 220 mm bed. Base: 47 105.39 mm³, 3 416 triangles.
+the 205 × 220 mm bed. Base: 47 105.39 mm³, 3 512 triangles.
 
 Three genuine mesh/print defects were found and fixed in this audit:
 
@@ -48,6 +48,15 @@ Three genuine mesh/print defects were found and fixed in this audit:
 `collision_lid_base` and `collision_coupon` still report −0.000 mm³ with 208/112 triangles. These
 are **seating-contact artifacts, not fit passes**. Fit is established only by a printed coupon.
 
+4. **Zero-volume lid contact** — the lid lip and magnet boss ended exactly at `z=45.0`, leaving
+   `lid.stl`/`lid_print.stl` as 3 disconnected shells with duplicate coincident faces. Both now
+   overlap the lid shell by 0.1 mm; the 17 Dec mesh result is 1204 triangles, 0 degenerate,
+   0 non-manifold, 1 connected shell.
+
+Light sealing is **not** verified or claimed. See `hardware/LIGHT_SEAL_AUDIT.md` for the exact
+external openings and `hardware/LIGHT_SEAL_KIT.md` for the required physical isolation and
+closed-box darkness test.
+
 ## 2. Enclosure — verified by slicing (not by printing)
 
 Commands: `python hardware/slice_simple_box.py --tag abs`, `python hardware/slice_coupons.py`
@@ -56,8 +65,8 @@ Profile: the user's own `abs_functional` + `wol3d ABS` presets, flattened verbat
 
 | Part | Sliced ABS |
 |---|---:|
-| base | 50.120 g |
-| lid_print | 17.560 g |
+| base | 47.910 g |
+| lid_print | 17.750 g |
 | keypad_backer | 6.790 g |
 | keypad_bezel | 2.810 g |
 | platform_print | 14.400 g |
@@ -76,9 +85,9 @@ acceptable against 1.375 mm of plug side clearance but must be inspected.
 ## 3. Firmware — verified by compilation and code audit
 
 Command: `E:\pio_core\penv\Scripts\pio.exe run` in `firmware/`
-Result: **SUCCESS** — RAM 7.6 % (24 936 B of 327 680), Flash 12.3 % (410 638 B of 3 342 336).
+Result: **SUCCESS** — RAM 7.8 % (25 408 B of 327 680), Flash 6.4 % (416 412 B of 6 553 600).
 
-Pin map: reed 5, LDR `AO` 6, four-series evidence chain 7, SDA 8, SCL 9, SD 10/11/12/13, keypad
+Pin map: reed 5, LDR `AO` 6, independent evidence corners GPIO39/40/41/42, SDA 8, SCL 9, SD 10/11/12/13, keypad
 rows 14–17 and columns 2/18/21, green 4, red 47. GPIO1 free, GPIO48/buzzer disabled.
 
 Audit fixes applied in this pass:
