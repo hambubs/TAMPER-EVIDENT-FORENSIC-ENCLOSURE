@@ -31,8 +31,8 @@
       "grams_sliced": 17.75,
       "gcode": "simple_abs_slice/lid_print/plate_1.gcode",
       "stl": "simple_stl/lid_print.stl",
-      "gcode_sha256": "256ef077e1a1973e48a21467fa5f7857bbb3f894d8996c9b29a08d9f0ad8c4e5",
-      "stl_sha256": "5f7ae9cc7ffbe088afae5fa8b7d01b674aabe76866793dfdfc3690a22f83ed1a"
+      "gcode_sha256": "bc21630ce67b958de56feb6b8f2d4d6929cc0e4cccd6b7f34c392c9aa246b775",
+      "stl_sha256": "005562475571fde3aa90136168f6e9f9f8128fb36f6a3f60943328322a38757c"
     },
     {
       "order": 4,

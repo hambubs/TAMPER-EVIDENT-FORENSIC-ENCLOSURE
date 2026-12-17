@@ -131,8 +131,8 @@ magnet_boss_h = 4.2;
 magnet_pocket_x = magnet_x + 0.6;
 magnet_pocket_y = magnet_y + 0.6;
 magnet_pocket_z = magnet_z + 0.2;
-// Pocket is open toward the reed (downward) and blind at 44.0, leaving a 1.0 mm
-// roof. The MEASURED 20 x 5 x 2 magnet pushed flush with the boss face has its
+// Pocket is open toward the reed (downward) and blind at 43.0, leaving 2.0 mm of
+// boss plus the 1.2 mm lid above it. The MEASURED 20 x 5 x 2 magnet pushed flush with the boss face has its
 // active face at 40.8, i.e. 1.2 mm above the 39.6 reed glass top. Retain it with
 // or a solvent-welded ABS cover foil; there is no printed floor, because a floor
 // would add exactly the magnet-to-reed distance that decides pull-in.
@@ -412,7 +412,10 @@ module lid_lip() {
   lip_outer_r = inner_r - lip_clear;
   translate([box_x / 2, box_y / 2, base_h - lip_h])
     difference() {
-      linear_extrude(height = lip_h)
+      // Extend 0.1 mm above z=45 so the lip has positive volume overlap with
+      // the lid shell. Ending exactly at z=45 left the exported lid as 3
+      // disconnected shells with duplicate coincident faces.
+      linear_extrude(height = lip_h + 0.1)
         rrect(lip_outer_x, lip_outer_y, lip_outer_r);
       translate([0, 0, -0.1]) linear_extrude(height = lip_h + 0.2)
         rrect(lip_outer_x - 2 * lip_t, lip_outer_y - 2 * lip_t,
@@ -435,7 +438,9 @@ module ribbon_tunnel() {
 module magnet_boss_at(cx, cy, top_z) {
   translate([cx, cy, top_z - magnet_boss_h])
     difference() {
-      linear_extrude(height = magnet_boss_h)
+      // Extend 0.1 mm above the lid underside so the boss is volume-welded to the
+      // lid shell; exact z=45 contact made a separate mesh component.
+      linear_extrude(height = magnet_boss_h + 0.1)
         rrect(magnet_boss_x, magnet_boss_y, 1.0);
       translate([-magnet_pocket_x / 2, -magnet_pocket_y / 2, -0.001])
         cube([magnet_pocket_x, magnet_pocket_y, magnet_pocket_z + 0.001]);

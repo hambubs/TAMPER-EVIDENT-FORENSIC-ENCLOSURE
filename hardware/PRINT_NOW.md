@@ -27,7 +27,5 @@ Use only these current G-code files. No adhesion-test coupons are required for t
 5. Fit the measured 31 × 14 mm LDR module and verify the USB-C plug reaches the receptacle.
 6. Close the box and inspect the lid seam, LED holes and USB inlet for light leaks before
    recording final LDR dark/bright calibration values.
-7. Complete every light-seal step in `LIGHT_SEAL_KIT.md`. The printed parts are not light-tight
-   without physical sealing, and `LIGHT_SEAL_AUDIT.md` lists every open path.
 
 Full SHA-256 hashes are in `PRINT_MANIFEST.json`.
