@@ -231,6 +231,7 @@ def main():
     print("BLOCKED  rear USB-C inlet, its 11 mm bridge and foam light seal need the actual cable/connector.")
     print("BLOCKED  printed side-clip engagement, strain, strength and 0.30 mm lip fit need a coupon.")
     print("BLOCKED  ABS shrinkage, printed mass, warp and light-tightness require printed parts.")
+    print("BLOCKED  no gasket/O-ring geometry exists in simple_evidence_box.scad; printed parts alone are not light-sealed. See LIGHT_SEAL_AUDIT.md and LIGHT_SEAL_KIT.md.")
     print()
     print("ALL DERIVED COMPACT-BOX CHECKS PASSED" if ok else "DERIVED COMPACT-BOX CHECKS FAILED")
     if not ok:
