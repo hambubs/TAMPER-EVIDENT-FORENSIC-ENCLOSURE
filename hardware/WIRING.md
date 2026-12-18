@@ -2,7 +2,7 @@
 
 > **Start with `FOLLOW_THIS_WIRING.md` for the step-by-step jumper list.** `BREADBOARD.md`
 > holds the breadboard placement detail and the no-power checklist. The enclosure that
-> matches this document is `simple_evidence_box.scad` (166 × 86 × 45 mm base, 92.920 g sliced ABS).
+> matches this document is `simple_evidence_box.scad` (166 × 86 × 45 mm base, 93.750 g sliced ABS).
 
 ## 1. What changed, and why
 

@@ -155,12 +155,28 @@ def main():
     ok &= check("reed weld face on right wall",
                 abs(val("reed_shelf_x0") + val("reed_shelf_w") - (box_x - wall)), le, 0.05)
 
-    ok &= check("clip body/rib clearance", -0.8 - (val("clip_outer_y") + val("clip_t")), ge, 0.25)
+    clip_inner_from_wall = -(val("clip_outer_y") + val("clip_t"))
+    ok &= check("clip body/rib clearance",
+                clip_inner_from_wall - val("rib_projection"), ge, 0.25)
     hook_axial = val("rib_bottom_z") - val("hook_top_z")
     ok &= check("clip hook axial clearance", hook_axial, ge, 0.0)
     ok &= check("clip hook axial clearance upper", hook_axial, le, 0.10)
-    engagement = val("rib_projection") - (1.1 - val("hook_ledge_depth"))
-    ok &= check("clip hook engagement", engagement, ge, 0.4)
+    hook_inner_from_wall = clip_inner_from_wall - val("hook_ledge_depth")
+    engagement = val("rib_projection") - hook_inner_from_wall
+    ok &= check("clip hook engagement", engagement, ge, 0.70)
+    ok &= check("clip wall (0.6 mm lines)", val("clip_t") / 0.6, ge, 4.0, "")
+    ok &= check("clip root body overlap into lid", val("clip_root_overlap_z"), ge, 0.50)
+    ok &= check("clip flange overlap into shell", val("clip_flange_overlap_y"), ge, 0.30)
+    ok &= check("clip gusset depth", val("clip_gusset_d"), ge, 0.80)
+    ok &= check("clip gusset to wall clearance",
+                clip_inner_from_wall - val("clip_gusset_d"), ge, 0.25)
+    gusset_bottom = val("base_h") - val("clip_gusset_h")
+    ok &= check("clip gusset clears catch rib", gusset_bottom - val("rib_top_z"), ge, 2.0)
+    beam_len = (val("base_h") + val("clip_root_overlap_z")
+                - val("hook_body_bottom_z"))
+    ok &= check("clip beam length", beam_len, ge, 24.0)
+    ok &= check("clip hook ledge layers",
+                val("hook_ledge_t") / 0.24, ge, 3.0, "")
     ok &= check("keypad backer unsupported depth", 3.1, le, 4.0)
 
     print()

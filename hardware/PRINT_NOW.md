@@ -4,14 +4,14 @@ Use only these current G-code files. No adhesion-test coupons are required for t
 
 - Material/profile: `wol3d ABS` / `abs_functional`
 - Nozzle: **0.6 mm**; layer height: **0.24 mm**
-- Sliced ABS total: **92.920 g** (Orca filament used, brim included)
+- Sliced ABS total: **93.750 g** (Orca filament used, brim included)
 - This is not a weighed mass. Physical fit and light sealing remain unverified.
 
 ## Print order and exact files
 
-1. **`simple_abs_slice/base/plate_1.gcode`** — 47.910 g
+1. **`simple_abs_slice/base/plate_1.gcode`** — 47.920 g
 2. **`simple_abs_slice/platform_print/plate_1.gcode`** — 14.400 g
-3. **`simple_abs_slice/lid_print/plate_1.gcode`** — 17.750 g
+3. **`simple_abs_slice/lid_print/plate_1.gcode`** — 18.570 g
 4. **`simple_abs_slice/keypad_backer/plate_1.gcode`** — 6.790 g
 5. **`simple_abs_slice/keypad_bezel/plate_1.gcode`** — 2.810 g
 6. **`simple_abs_slice/reed_bracket_print/plate_1.gcode`** — 1.650 g

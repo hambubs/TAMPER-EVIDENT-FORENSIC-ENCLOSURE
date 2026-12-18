@@ -134,4 +134,4 @@ NOT LIGHT-SEALED
 ```
 
 The current CAD has no gasket geometry. The seal is physical assembly work, and it must be tested
-with the assembled enclosure, not inferred from the 92.920 g sliced ABS mass.
+with the assembled enclosure, not inferred from the 93.750 g sliced ABS mass.

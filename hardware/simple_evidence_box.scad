@@ -40,14 +40,20 @@ lip_t = 1.2;
 lip_clear = 0.30;             // DESIGN TARGET, coupon required
 clip_x = 77;                  // two 12 mm clips, front and rear centre
 clip_w = 12;
-clip_t = 1.8;                 // 3 x 0.6 mm extrusion
-rib_bottom_z = 24.0;          // underside of the base catch rib
-rib_top_z = 28.0;
-rib_projection = 0.8;         // rib protrudes 0.8 mm from the outer wall
-clip_outer_y = -2.9;          // clip body inner face -1.1; rib outer -0.8: 0.3 clear
+clip_t = 2.4;                 // 4 x 0.6 mm extrusion; thicker root, less peel
+rib_bottom_z = 20.0;          // moved down 4 mm: longer beam = lower root strain
+rib_top_z = 24.0;
+rib_projection = 1.0;         // 1.0 mm deep catch face (was 0.8)
+clip_gap = 0.3;               // clearance between clip inner face and rib outer face
+clip_outer_y = -(rib_projection + clip_gap + clip_t); // -3.7; inner face -1.3
 hook_top_z = rib_bottom_z - 0.05; // 0.05 mm assembly clearance; ledge contacts on lift
 hook_body_bottom_z = hook_top_z - 1.2;
-hook_ledge_depth = 0.9;       // 0.6 mm under the rib + 0.3 mm to the body face
+hook_ledge_depth = 1.1;       // 0.8 mm under the rib + 0.3 mm to the body face
+hook_ledge_t = 0.72;          // 3 x 0.24 mm layers
+clip_root_overlap_z = 0.6;    // body extends into lid top plate, no butt seam
+clip_flange_overlap_y = 0.5;  // flange extends into lid shell, no butt seam
+clip_gusset_h = 8.0;          // root buttress below lid, outside the wall
+clip_gusset_d = 1.0;          // buttress depth; 0.3 mm clear of the outer wall
 
 // 3. Keypad (76 x 69 user input; pad thickness ASSUMED)
 keypad_w = 76;
@@ -452,18 +458,26 @@ module magnet_boss() {
 }
 
 module lid_clip(rear = false, x = clip_x) {
-  // The hook is a 0.9 mm ledge whose top face sits 0.05 mm under the base rib.
-  // Lifting the lid brings the ledge against the rib underside; the clip is
-  // pried outward to remove the lid. This is a catch, not a snap.
-  body_inner_y = rear ? box_y + 1.1 : -1.1;
+  // Root is fused by volume overlap into the lid top plate and shell, and a
+  // full-width buttress (printed as a vertical wall on the flange) spreads the
+  // peel load. The longer 2.4 mm beam flexes over the 1.0 mm rib; the 0.72 mm
+  // ledge catches 0.8 mm under its flat underside. This is still a catch, not
+  // a snap: prying the clip outward releases the lid.
+  inner_from_wall = -clip_outer_y - clip_t;  // 1.3 mm from outer wall face
+  body_inner_y = rear ? box_y + inner_from_wall : -inner_from_wall;
   body_y = rear ? body_inner_y : body_inner_y - clip_t;
   ledge_y = rear ? body_inner_y - hook_ledge_depth : body_inner_y;
+  top_y = rear ? box_y - clip_flange_overlap_y : clip_outer_y;
+  top_len = -clip_outer_y + clip_flange_overlap_y;
+  gusset_y = rear ? body_inner_y - clip_gusset_d : body_inner_y;
   translate([x, body_y, hook_body_bottom_z])
-    cube([clip_w, clip_t, base_h - hook_body_bottom_z]);
-  translate([x, ledge_y, hook_top_z - 0.6])
-    cube([clip_w, hook_ledge_depth, 0.6]);
-  translate([x, rear ? box_y : -2.9, base_h])
-    cube([clip_w, 2.9, lid_t]);
+    cube([clip_w, clip_t, base_h + clip_root_overlap_z - hook_body_bottom_z]);
+  translate([x, ledge_y, hook_top_z - hook_ledge_t])
+    cube([clip_w, hook_ledge_depth, hook_ledge_t]);
+  translate([x, gusset_y, base_h - clip_gusset_h])
+    cube([clip_w, clip_gusset_d, clip_gusset_h + clip_root_overlap_z]);
+  translate([x, top_y, base_h])
+    cube([clip_w, top_len, lid_t]);
 }
 
 module lid() {
@@ -613,7 +627,9 @@ module coupon_lid() {
         linear_extrude(height = lid_t) rrect(coupon_x, coupon_y, 2);
       translate([coupon_x / 2, coupon_y / 2, coupon_base_h - lip_h])
         difference() {
-          linear_extrude(height = lip_h)
+          // Extend 0.1 mm into the lid plate so the coupon lip is one solid,
+          // matching the box lid overlap.
+          linear_extrude(height = lip_h + 0.1)
             rrect(coupon_x - 2 * coupon_wall - 2 * coupon_clear,
                   coupon_y - 2 * coupon_wall - 2 * coupon_clear, 0.7);
           translate([0, 0, -0.1]) linear_extrude(height = lip_h + 0.2)

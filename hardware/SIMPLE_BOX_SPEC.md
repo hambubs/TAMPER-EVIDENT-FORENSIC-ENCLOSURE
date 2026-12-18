@@ -1,6 +1,6 @@
 # Compact evidence box — design and verification status
 
-Status: **CAD complete, meshes clean, Orca-sliced at 92.920 g ABS, not printed.** Physical fit,
+Status: **CAD complete, meshes clean, Orca-sliced at 93.750 g ABS, revised latch not yet printed.** Physical fit,
 clip strength, light-tightness, switch actuation, reed pull-in and printed mass remain UNVERIFIED.
 The old `PRINT_LIGHT_100G/` package is untouched and stays the compliant fallback; the 245 g
 solid-wall predecessor is archived as `simple_evidence_box_solid_245g.scad`.
@@ -26,9 +26,10 @@ Dimensions marked DESIGN are choices; ASSUMED values are **not measured** and ga
 | Wall / floor / lid | 1.2 / 1.2 / 1.2 mm | 2 × 0.6 mm extrusion |
 | Corner radius | 3.0 mm | DESIGN |
 | Lid lip | 3.6 mm deep × 1.2 mm thick, 0.30 mm clearance | DESIGN TARGET, coupon required |
-| Lid retention | 2 printed side clips, 12 mm wide, front and rear centre | DESIGN |
-| Catch rib | z = 24–28, 0.8 mm projection, flat underside, ramped top | DESIGN |
-| Hook engagement / axial play | 0.60 mm / 0.05 mm | derived, measured in `simple_box_checks.py` |
+| Lid retention | 2 printed side clips, 12 mm wide x 2.4 mm thick, 8 mm root buttress, front and rear centre | DESIGN, 19 Dec revision |
+| Catch rib | z = 20-24, 1.0 mm projection, flat underside, ramped top | DESIGN, 19 Dec revision |
+| Hook engagement / axial play | 0.80 mm / 0.05 mm | derived, measured in `simple_box_checks.py` |
+| Clip root overlap / beam length | 0.60 mm body, 0.50 mm flange / 26.85 mm | derived, `simple_box_checks.py` |
 | Keypad opening | 76 × 69 mm through the lid | user input |
 | Keypad backer / bezel | 80 × 73 × 0.96 mm / 1.68 mm | 4 × 0.24 and 7 × 0.24 mm layers |
 | Keypad face recess | 1.28 mm | lid_t + bezel_t − **assumed** 1.6 mm pad |
@@ -94,14 +95,14 @@ the front end wall takes the plug's insertion force. Removing the floors also re
 
 | Part | Orientation | Sliced ABS |
 |---|---|---:|
-| `base` | as modelled, floor on the bed, no support | 50.120 g |
-| `lid_print` | visible top face on the bed; lip, tunnel, boss, clips grow upward | 17.560 g |
+| `base` | as modelled, floor on the bed, no support | 47.920 g |
+| `lid_print` | visible top face on the bed; lip, tunnel, boss, clips grow upward | 18.570 g |
 | `keypad_backer` | flat | 6.790 g |
 | `keypad_bezel` | flat | 2.810 g |
 | `platform_print` | **rotated 180°**, phone-side skin on the bed | 14.400 g |
 | `reed_bracket_print` | channel floor on the bed, channel open upward | 1.650 g |
 | `ldr_tray_print` | tray floor on the bed, ribs and weld flange upward | 1.610 g |
-| **Total** | | **92.9200 g** |
+| **Total** | | **93.7500 g** |
 
 `platform_print` must be sliced, not `platform`: in the assembly orientation the 0.6 mm skin would
 be a 96 × 24 mm unsupported bridge. The lid is likewise exported rotated so the 76 × 69 keypad
@@ -109,12 +110,12 @@ opening needs no bridge. The rear USB-C inlet does require one **11 mm bridge**;
 sag is harmless against 1.375 mm of plug side clearance, but it is on the inspection list.
 
 Mass figures are Orca `total filament used [g]` **including brim**, not a weighed print. The
-mesh-derived conservative bound is 83 807.85 mm³ × 1.04 g/cm³ = **87.16 g**, so the 92.920 g sliced
-figure is the pessimistic one. Margin to 100 g: **7.080 g**. Interface coupons
-(`coupon_base` 13.030 + `coupon_lid_print` 4.910 = **17.940 g**) are excluded from box mass.
+mesh-derived conservative bound is 84 589.58 mm3 x 1.04 g/cm3 = **87.97 g**, so the 93.750 g sliced
+figure is the pessimistic one. Margin to 100 g: **6.250 g**.
+(`coupon_base` 12.480 + `coupon_lid_print` 5.510 = **17.990 g**) are excluded from box mass.
 
-Mesh quality: base 47 105.39 mm³, 3 416 triangles, **0 degenerate, 0 non-manifold**; every other
-part is also degenerate- and non-manifold-free. Two faults found and fixed during this audit were
+Mesh quality: base 47 115.23 mm3, 3 512 triangles, **0 degenerate, 0 non-manifold**; every other
+part is also degenerate- and non-manifold-free. Latches were revised on 19 Dec after the printed latch broke at its root: the clip body and flange now overlap the lid by 0.60/0.50 mm instead of butt-contacting it, an 8 mm buttress spreads the peel load, the clip wall is 2.4 mm, the rib moved to z=20-24 with a 1.0 mm projection and hook engagement is 0.80 mm. The earlier faults found and fixed during the audit were
 zero-volume contacts — screw bosses that only *touched* their plate, and clip ribs ending exactly
 on the wall face — which left separate mesh components and 16 degenerate triangles. The bosses are
 now full-height pillars standing on the floor, which also makes them printable: a boss suspended
@@ -148,7 +149,7 @@ manufactured false evidence.
 7. Rear USB-C inlet against the real cable: receptacle height, plug overmold, 11 mm bridge, and
    the foam light seal. The fitted board is a CH343 USB-C clone, not the official two-micro-USB
    board, so the DXF fixes the outline but not the connector.
-8. Clip engagement, 0.30 mm lip fit, ABS shrinkage and warp — print the 17.94 g coupon first.
+8. Clip engagement, 0.30 mm lip fit, ABS shrinkage and warp - print the 17.99 g coupon first.
 9. Printed mass, light-tightness at the lid seam/LED holes/inlet, and LDR dark/bright millivolts.
 10. Full firmware has not been flashed with modules attached; the board's `5V` pin reads 59 mV on
     USB and must not be used as a supply output.
