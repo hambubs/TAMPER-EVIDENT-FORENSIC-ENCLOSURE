@@ -127,3 +127,38 @@ CUSTODY_RTC_TIME=2000-01-01 00:01:50 VALID=1 MOTION=STABLE LIGHT=DARK REED=OPEN
 Result: **STAGE 4 PASS.** The reed changed between `OPEN` and `CLOSED` with the magnet, and
 `REED_STATUS=BOTH_STATES_VERIFIED` was printed. The cumulative RTC, MPU and LDR readings continued
 during the reed test. Reed closure polarity is confirmed as GPIO5 LOW when the magnet is present.
+
+## Stage 05a - Two independent evidence corners, 18 Dec 2026
+
+Program: Stage 05a cumulative on SW1=GPIO42 and SW2=GPIO41, C/NO pair.
+
+Key live evidence from the supplied capture:
+
+`	ext
+SWITCH_MASK=0001 SW1=0 SW2=1
+SWITCH_EVENT=PRESSED_CORNER_VERIFIED
+SWITCH_MASK=0010 SW1=1 SW2=0
+SWITCH_EVENT=PRESSED_CORNER_VERIFIED
+SWITCH_MASK=0000 SW1=0 SW2=0
+LDR_MV=1565 FLOOR=1328 PEAK=1565 SPAN=237 LIGHT=BRIGHT_POSSIBLE
+LDR_MV=1456 FLOOR=1328 PEAK=1565 SPAN=237 LIGHT=DARK
+MPU_ACCEL_MG=-219,-44,867
+CUSTODY_RTC_TIME=2000-01-01 00:03:03 VALID=1 MOTION=STABLE LIGHT=DARK REED=OPEN MASK=0000
+CUSTODY_RTC_TIME=2000-01-01 00:03:05 VALID=1 MOTION=STABLE LIGHT=DARK REED=OPEN MASK=0001
+CUSTODY_RTC_TIME=2000-01-01 00:03:01 VALID=1 MOTION=STABLE LIGHT=DARK REED=OPEN MASK=0010
+`
+
+Result: **PARTIAL PASS - SW1 and SW2 individually verified.** Each corner changes only its own mask
+bit, with no observed crosstalk:
+
+`	ext
+SW2 alone  = 0001
+SW1 alone  = 0010
+Neither    = 0000
+`
+
+The LDR remained responsive with a 237 mV span, the MPU continued streaming acceleration values and
+staying near 1 g, the RTC time remained valid, and the reed stayed open unless driven.
+
+Not yet verified: **SW1+SW2 together must produce 0011**, and Stage 5 still requires SW3/SW4 before
+1111 can be used as full evidence. Do not treat the current partial mask as evidence presence.
