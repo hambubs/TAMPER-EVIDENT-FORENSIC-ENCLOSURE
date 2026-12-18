@@ -17,6 +17,20 @@ python upload_stage.py 3 --port COM6
 Change the number to the stage number and `COM6` if Windows assigns another port. The script builds,
 uploads and opens the 115200-baud serial monitor. Close the monitor with `Ctrl+]`.
 
+If raw serial output scrolls too fast during manual switch/key/LED tests, use the filtered watcher:
+
+```powershell
+python diagnostics\serial_watch.py --port COM6
+```
+
+It suppresses repeated `LDR_MV`/`MPU_ACCEL_MG` samples, prints real events immediately, and shows a
+summary every 2 seconds. Use `--raw` only when you truly need every line. The browser dashboard is
+the better choice when it is available:
+
+```powershell
+python interface\dashboard.py --port COM6
+```
+
 **Unplug USB and external 5 V before every wiring change.** Keep the successfully tested modules
 connected when moving to the next stage, but do not change wiring while powered.
 
