@@ -51,6 +51,29 @@ The host handles presentation only. The ESP32 remains the custody recorder.
 - A live box model rotated by **roll and pitch only**.
 - The recent serial evidence stream.
 
+## Movement claims
+
+The accelerometer supports exactly four statements, and nothing beyond them:
+
+1. **Raw samples** — `MPU_ACCEL_MG` values in stream order at the diagnostic cadence. Samples are not
+   individually device-timestamped; the RTC may still show its reset date until a real time is set.
+2. **Static tilt** — roll and pitch relative to gravity, valid only while the motion class is stable
+   and magnitude is in the diagnostic band. Uncalibrated; approximate.
+3. **Handling/impact-class events** — threshold crossings on a 50 ms acceleration delta. These are
+   provisional, describe the acceleration reading only, and are not tamper verdicts.
+4. **Tilt changes** — the difference between two static orientations.
+
+It cannot support: absolute path or trajectory, position, direction of travel, heading/yaw,
+distance, speed or velocity, number of moves, route, floor changes, impact force or drop height.
+Yaw is unobservable from a single gravity vector; the gyro registers are never read; there is no
+magnetometer, barometer or external reference. Deriving distance or velocity would require
+double-integrating an uncalibrated, bias-affected acceleration signal, which drifts without bound
+and is not defensible as evidence.
+
+Serial output is diagnostic and is not covered by the SHA-256/HMAC custody chain; only
+`custody.csv`, verified by `verify/verify.py`, is evidence of record. For point-by-point capture,
+use `diagnostics/stage09_motion_trace` plus `diagnostics/motion_trace.py`.
+
 ## Scientific limitations
 
 - **Yaw is unavailable.** An accelerometer gives one gravity reference vector, so there is no heading.

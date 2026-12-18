@@ -108,6 +108,16 @@ Audit fixes applied in this pass:
 **Not verified:** the full firmware has never been flashed with modules attached. Sensor, keypad,
 SD and custody behaviour on hardware is untested.
 
+## 3a. Motion trace — raw samples only, build and parser tests pass
+
+- Diagnostic build: `stage09_motion_trace` **SUCCESS**, RAM 7.4% (24,216 B), Flash 5.1% (332,792 B).
+- Parser tests: **5/5 PASS** in `diagnostics/tests/test_motion_trace.py`.
+- Replay evidence: a two-sample capture parses into CSV and reports
+  `claim=RAW_MOTION_TRACE_ONLY PATH_POSITION_HEADING_DISTANCE_VELOCITY_UNAVAILABLE`.
+
+No path, position, heading, distance or velocity is estimated. The gyro registers are optional,
+read-only and tagged `UNVERIFIED`.
+
 ## 4. Wiring — verified against the firmware, not against the bench
 
 Command: `python hardware/breadboard_checks.py`

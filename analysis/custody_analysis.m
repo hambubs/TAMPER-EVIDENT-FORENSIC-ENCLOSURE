@@ -35,7 +35,7 @@ nexttile;
 plot(utc, acc_g, '.-');
 ylabel('|a| (g)');
 grid on;
-title('ADXL345 acceleration magnitude');
+title('MPU6050-compatible acceleration magnitude (0x74 unverified)');
 
 nexttile;
 stairs(utc, double(T.eolr_state), '.-');

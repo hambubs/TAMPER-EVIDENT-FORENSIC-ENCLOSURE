@@ -45,6 +45,32 @@ connected when moving to the next stage, but do not change wiring while powered.
 | 6 | Keep MPU + RTC + LDR + reed + switches; add keypad rows `14 15 16 17`, columns `2 18 21`, C4 open | Every key produces one `KEY_DOWN` and `KEY_UP` while custody status continues |
 | 7 | Keep all prior sensors/keypad; add green GPIO4 and red GPIO47, each through a measured **330 Ω series resistor** | `G`, `R`, `B`, `O`, `A` commands control the correct LED while custody status continues |
 | 8 | Keep all prior parts; add microSD `CS=10 MOSI=11 SCK=12 MISO=13 GND`, VCC chosen by module type | `SD_STATUS=WRITE_READ_OK`, matching last record, and cumulative custody status continues |
+| 9 | Raw MPU motion trace, no additional wiring | `MOTION_TRACE` lines with sequence, uptime, accel mg and gyro raw; `NOT_SUPPORTED=PATH_POSITION_HEADING_DISTANCE_VELOCITY` must be present |
+
+## Point-by-point motion trace
+
+Upload the trace diagnostic:
+
+```powershell
+python upload_stage.py 9 --port COM6 --no-monitor
+```
+
+Log and summarize the samples without scrolling:
+
+```powershell
+python diagnostics\motion_trace.py --port COM6 --out motion_trace.csv
+```
+
+Replay a saved capture:
+
+```powershell
+python diagnostics\motion_trace.py --file trace.log --out motion_trace.csv
+```
+
+This records ordered acceleration samples and optional raw gyro register values. It does **not**
+integrate the data and does **not** estimate path, position, heading, distance, velocity or
+direction of travel. Gyro values are tagged `UNVERIFIED` because the fitted device reports
+`WHO_AM_I=0x74`, not MPU6050 `0x68`.
 
 ## MPU identity warning
 

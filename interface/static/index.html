@@ -50,9 +50,9 @@
     <h2>Enclosure orientation</h2>
     <div class="canvas-wrap"><canvas id="box" width="760" height="360"></canvas></div>
     <div class="angles">
-      <div class="angle"><span>Roll (about X)</span><strong id="roll">—</strong></div>
-      <div class="angle"><span>Pitch (about Y)</span><strong id="pitch">—</strong></div>
-      <div class="angle"><span>Direction facing</span><strong>—</strong></div>
+      <div class="angle"><span>Roll (about X, gravity-relative)</span><strong id="roll">—</strong></div>
+      <div class="angle"><span>Pitch (about Y, gravity-relative)</span><strong id="pitch">—</strong></div>
+      <div class="angle"><span>Yaw / heading</span><strong class="muted">Not measurable</strong></div>
     </div>
     <div id="orientationNote" class="note">Waiting for acceleration samples.</div>
   </section>
@@ -72,15 +72,19 @@
     </div>
   </section>
   <section class="panel wide">
-    <h2>Recent serial evidence</h2>
+    <h2>Recent serial output — diagnostic, not hash-chained</h2>
     <pre id="log">Waiting for COM6…</pre>
   </section>
 </main>
 <footer>
-  Accelerometer-only roll/pitch. No yaw/heading is available without a magnetometer. During handling,
-  acceleration is not pure gravity, so the tilt display is held instead of inventing an orientation.
-  MPU identity is unverified (0x74) and angles are uncalibrated. The RTC may still show its reset date.
-  Dashboard is local-only; it does not transmit custody data.
+  Accelerometer-only roll/pitch: orientation is given relative to gravity, and yaw/heading is not
+measurable without a magnetometer or an external reference. Position, direction of travel, distance
+and velocity cannot be derived from this sensor — they would require double integration against a
+reference this instrument does not have. During handling, acceleration is not pure gravity, so the
+tilt display is held instead of inventing an orientation. Motion classes are threshold crossings on
+a 50 ms acceleration change (provisional, not bench-calibrated) and are not tamper verdicts.
+MPU identity is unverified (0x74) and angles are uncalibrated. The RTC may still show its reset date.
+Dashboard is local-only; it does not transmit custody data.
 </footer>
 <script>
 const $ = id => document.getElementById(id);
@@ -132,7 +136,7 @@ function renderState(s) {
     lastStable = {roll:o.roll_deg, pitch:o.pitch_deg};
     $('roll').textContent = fmt(o.roll_deg);
     $('pitch').textContent = fmt(o.pitch_deg);
-    note.textContent = 'Static tilt estimate. Yaw unavailable (no magnetometer). Angles uncalibrated.';
+    note.textContent = 'Static tilt relative to gravity. Yaw/heading is not measurable from an accelerometer alone (no magnetometer, gyro unread). Angles are uncalibrated (chip ID 0x74).';
     note.className = 'note';
   } else {
     $('roll').textContent = fmt(lastStable.roll) + ' held';
@@ -172,7 +176,7 @@ function drawBox(rollDeg, pitchDeg, valid, s) {
     ctx.strokeStyle = valid ? '#82c4ff' : '#79859a'; ctx.lineWidth=1.4; ctx.stroke();
   }
   ctx.fillStyle = '#9fb6d9'; ctx.font='12px ui-monospace, monospace';
-  ctx.fillText('Heading fixed: yaw unobservable', 16, c.height-18);
+  ctx.fillText('Roll/pitch only — heading, position, distance not derivable', 16, c.height-18);
 }
 poll();
 </script>

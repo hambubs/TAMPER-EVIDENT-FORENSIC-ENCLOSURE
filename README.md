@@ -138,7 +138,8 @@ The verifier detects sequence gaps, broken links, payload/hash edits, wrong-key 
 ## Important limitations
 
 - The STLs are geometrically validated and print-ready as mesh files, but physical fit, clip strength and print tolerances remain unverified until the coupon and enclosure are printed and assembled.
-- Actual ESP32-S3 clone header behaviour, ADXL345 address, Catalex SD regulator/level shifter, DS3231 charging circuit and measured EOLR/LDR values require bench confirmation.
+- Actual ESP32-S3 clone header behaviour, MPU6050-compatible 0x74 identity, DS3231 RTC bus 0x57 extra device, Catalex SD regulator/level shifter, DS3231 charging circuit, switch corner geometry and measured LDR values require bench confirmation.
+- **The accelerometer is an orientation and event instrument, not a navigation instrument.** It records timestamped samples, gravity-relative tilt while at rest, tilt changes, and handling/impact-threshold events. It cannot establish position, path, direction of travel, heading, distance or velocity: yaw is unobservable without a magnetometer, the gyro is never used as verified, and no external reference (GPS, map, camera) exists in this design.
 - A PIN is role attribution, not proof of human identity.
 - HMAC on an unfused development board is not production-grade key protection.
 - The system is tamper-evident, not tamper-proof. Unpowered physical access can leave no electronic observation; numbered seals and photographs remain necessary.

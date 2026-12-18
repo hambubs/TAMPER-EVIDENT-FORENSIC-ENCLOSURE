@@ -22,6 +22,7 @@ STAGES = {
     6: ("stage06_keypad", "Add keypad rows 14-17 and columns 2/18/21"),
     7: ("stage07_leds", "Add LEDs with measured 330 ohm series resistors"),
     8: ("stage08_sd", "Add microSD only after choosing the correct VCC"),
+    9: ("stage09_motion_trace", "Raw point-by-point MPU acceleration trace; no path estimate"),
 }
 
 
