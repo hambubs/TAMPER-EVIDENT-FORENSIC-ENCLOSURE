@@ -7,7 +7,7 @@
 constexpr uint32_t MOTION_SAMPLE_MS = 50;      // 20 Hz
 constexpr int HANDLING_DELTA_MG = 120;        // provisional, bench-calibrate later
 constexpr int IMPACT_DELTA_MG = 500;          // provisional diagnostic threshold
-constexpr int LDR_MIN_SPAN_MV = 200;          // same minimum usable span as final firmware
+constexpr uint32_t LDR_INTERVAL_MS = 250;
 
 bool mpuOk = false;
 bool rtcOk = false;
@@ -16,10 +16,9 @@ long prevX = 0, prevY = 0, prevZ = 0;
 int deltaMg = 0;
 const char* motionClass = "UNKNOWN";
 const char* previousClass = "UNKNOWN";
-
-int ldrFloorMv = 10000;
-int ldrPeakMv = -1;
+LdrState ldr;
 const char* lightState = "UNKNOWN";
+bool ldrStatusPrinted = false;
 
 uint32_t lastSample = 0;
 uint32_t lastAccelPrint = 0;
@@ -101,27 +100,22 @@ void loop() {
     int64_t square = (int64_t)dx * dx + (int64_t)dy * dy + (int64_t)dz * dz;
     deltaMg = (int)sqrtf((float)square);
     prevX = x; prevY = y; prevZ = z;
-    if (now - lastAccelPrint >= 500) {
+    if (now - lastAccelPrint >= ACCEL_PRINT_MS) {
       lastAccelPrint = now;
       Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld\n", x, y, z);
     }
     classifyMotion();
   }
 
-  if (now - lastLdr >= 250) {
+  if (now - lastLdr >= LDR_INTERVAL_MS) {
     lastLdr = now;
     int mv = analogReadMilliVolts(PIN_LDR);
-    ldrFloorMv = min(ldrFloorMv, mv);
-    ldrPeakMv = max(ldrPeakMv, mv);
-    int span = ldrPeakMv - ldrFloorMv;
-    if (span >= LDR_MIN_SPAN_MV && mv >= ldrFloorMv + LDR_MIN_SPAN_MV) {
-      lightState = "BRIGHT_POSSIBLE";
-    } else {
-      lightState = "DARK";
-    }
+    lightState = ldrUpdate(ldr, mv);
     Serial.printf("LDR_MV=%d FLOOR=%d PEAK=%d SPAN=%d LIGHT=%s\n",
-                  mv, ldrFloorMv, ldrPeakMv, span, lightState);
-    if (span >= LDR_MIN_SPAN_MV) {
+                  mv, ldr.floorMv, ldr.peakMv,
+                  ldr.peakMv - ldr.floorMv, lightState);
+    if (ldr.responsive && !ldrStatusPrinted) {
+      ldrStatusPrinted = true;
       Serial.println("LDR_STATUS=RESPONSIVE; supporting light indicator only, not proof of opening");
     }
   }

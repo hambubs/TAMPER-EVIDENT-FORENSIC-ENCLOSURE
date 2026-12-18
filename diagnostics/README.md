@@ -40,8 +40,8 @@ connected when moving to the next stage, but do not change wiring while powered.
 | 2 | Keep MPU; add RTC on separate I2C bus: RTC `VCC=3V3 GND SDA=GPIO1 SCL=GPIO46`; no coin cell | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `RTC_STATUS=ACK_AT_0x68`, `RTC_STATUS=TICKING`, valid `CUSTODY_RTC_TIME`, MPU motion class changes when handled. An extra `0x57` device must be explained before final integration. |
 | 3 | Keep MPU + RTC; add LDR: `VCC=3V3 GND AO=6`; `DO` open | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `LDR_MV` changes and span exceeds 200 mV when covered/uncovered |
 | 4 | Keep MPU + RTC + LDR; add reed: one lead GPIO5, other GND | Magnet present gives `REED=CLOSED`; removed gives `REED=OPEN`; both seen while RTC/MPU/LDR continue |
-| 5 | Keep MPU + RTC + LDR + reed; add independent corners `GPIO42/41/40/39` | Each corner changes its own bit; `1111` only when all four pressed; partial masks are faults |
-| 5a | Partial two-switch test on `GPIO42/41` | SW1 and SW2 each change independently, and **SW1+SW2 together must produce `0011`** |
+| 5 | Keep MPU + RTC + LDR + reed; add independent corners `GPIO42/41/40/39` | `0001=SW1, 0010=SW2, 0100=SW3, 1000=SW4`; `0000` none; `1111` all four only; any two/three-bit partial mask is a fault. Verify a capture with `python diagnostics\verify_switch_records.py --mode four --file capture.log --strict` |
+| 5a | Partial two-switch test on `GPIO42/41` only (legacy; do not use once all four switches are wired) | SW1=`0010`, SW2=`0001`, SW1+SW2=`0011`; this stage ignores GPIO40/39 |
 | 6 | Keep MPU + RTC + LDR + reed + switches; add keypad rows `14 15 16 17`, columns `2 18 21`, C4 open | Every key produces one `KEY_DOWN` and `KEY_UP` while custody status continues |
 | 7 | Keep all prior sensors/keypad; add green GPIO4 and red GPIO47, each through a measured **330 Ω series resistor** | `G`, `R`, `B`, `O`, `A` commands control the correct LED while custody status continues |
 | 8 | Keep all prior parts; add microSD `CS=10 MOSI=11 SCK=12 MISO=13 GND`, VCC chosen by module type | `SD_STATUS=WRITE_READ_OK`, matching last record, and cumulative custody status continues |
@@ -71,6 +71,18 @@ This records ordered acceleration samples and optional raw gyro register values.
 integrate the data and does **not** estimate path, position, heading, distance, velocity or
 direction of travel. Gyro values are tagged `UNVERIFIED` because the fitted device reports
 `WHO_AM_I=0x74`, not MPU6050 `0x68`.
+
+## LDR polarity and display rate
+
+The fitted GL5528 module was measured on 19 Dec 2026: covering the sensor **raises** `LDR_MV`
+(live span 1145–1693 mV). The diagnostic `ldrUpdate()` therefore treats higher voltage as darker,
+reports `UNKNOWN` until a >=200 mV span is seen, then `DARK` near the dark endpoint,
+`BRIGHT_POSSIBLE` near the bright endpoint, and `TRANSITION` in between. This is a supporting light
+indicator, not proof of opening. The final firmware does not hardcode polarity; calibrate it with
+`LDR DARK` and `LDR LIGHT` serial commands.
+
+Cumulative stages poll the MPU at 20 Hz and print `MPU_ACCEL_MG` at 10 Hz; the browser dashboard
+polls at 10 Hz. The old 500 ms print (2 Hz) is what made live orientation look laggy.
 
 ## MPU identity warning
 

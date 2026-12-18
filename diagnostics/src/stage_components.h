@@ -62,12 +62,32 @@ struct LdrState {
 
 constexpr int LDR_SPAN_MIN_MV = 200;  // same minimum usable span as final firmware
 
-// Supporting light indicator only: not proof of opening.
+// MEASURED on the fitted GL5528 module (19 Dec 2026): covering the LDR raises
+// AO voltage. Live capture: floor=1145 mV, peak=1693 mV, span=548 mV, and the
+// value rose while covered. Polarity is a property of this module's divider,
+// not of every LDR board. The final firmware instead learns polarity from
+// explicit LDR DARK / LDR LIGHT calibration.
+constexpr bool LDR_HIGH_MV_MEANS_DARK = true;
+
+// Supporting light indicator only: not proof of opening. Reports DARK only
+// near the measured dark endpoint, BRIGHT_POSSIBLE only near the bright
+// endpoint, and TRANSITION in between. UNKNOWN until span >= LDR_SPAN_MIN_MV.
 const char* ldrUpdate(LdrState& state, int mv) {
   state.floorMv = min(state.floorMv, mv);
   state.peakMv = max(state.peakMv, mv);
   int span = state.peakMv - state.floorMv;
   if (span >= LDR_SPAN_MIN_MV) state.responsive = true;
-  return (state.responsive && mv >= state.floorMv + LDR_SPAN_MIN_MV)
-         ? "BRIGHT_POSSIBLE" : "DARK";
+  if (!state.responsive) return "UNKNOWN";
+
+  int darkRef = LDR_HIGH_MV_MEANS_DARK ? state.peakMv : state.floorMv;
+  int brightRef = LDR_HIGH_MV_MEANS_DARK ? state.floorMv : state.peakMv;
+  int darkDistance = abs(mv - darkRef);
+  int brightDistance = abs(mv - brightRef);
+  if (darkDistance <= LDR_SPAN_MIN_MV && darkDistance < brightDistance) {
+    return "DARK";
+  }
+  if (brightDistance <= LDR_SPAN_MIN_MV && brightDistance <= darkDistance) {
+    return "BRIGHT_POSSIBLE";
+  }
+  return "TRANSITION";
 }

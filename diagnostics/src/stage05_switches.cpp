@@ -17,7 +17,7 @@ int deltaMg = 0;
 const char* motionClass = "UNKNOWN";
 const char* previousClass = "UNKNOWN";
 LdrState ldr;
-const char* lightState = "DARK";
+const char* lightState = "UNKNOWN";
 bool reedStable = true;
 uint8_t switchMask = 0;
 uint8_t candidateMask = 0;
@@ -62,12 +62,15 @@ void printRtc() {
     Serial.println("RTC_STATUS=READ_FAILED; custody timeline unavailable");
     return;
   }
-  Serial.printf("CUSTODY_RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d MOTION=%s LIGHT=%s REED=%s MASK=%s\n",
+  Serial.printf("CUSTODY_RTC_TIME=20%02u-%02u-%02u %02u:%02u:%02u VALID=%d MOTION=%s LIGHT=%s REED=%s SW1=%d SW2=%d SW3=%d SW4=%d MASK=%s\n",
                 fromBcd(data[6]), fromBcd(data[5] & 0x1F),
                 fromBcd(data[4] & 0x3F), fromBcd(data[2] & 0x3F),
                 fromBcd(data[1] & 0x7F), fromBcd(data[0] & 0x7F),
                 rtcValid(data), motionClass, lightState,
-                reedStable ? "OPEN" : "CLOSED", maskString(switchMask));
+                reedStable ? "OPEN" : "CLOSED",
+                (switchMask & 0x01) ? 1 : 0, (switchMask & 0x02) ? 1 : 0,
+                (switchMask & 0x04) ? 1 : 0, (switchMask & 0x08) ? 1 : 0,
+                maskString(switchMask));
 }
 
 void setup() {
@@ -95,7 +98,10 @@ void setup() {
   for (uint8_t pin : SWITCH_PINS) pinMode(pin, INPUT_PULLUP);
   switchMask = readSwitchMask();
   candidateMask = switchMask;
-  Serial.printf("SWITCH_INITIAL_MASK=%s\n", maskString(switchMask));
+  Serial.printf("SWITCH_INITIAL_MASK=%s SW1=%d SW2=%d SW3=%d SW4=%d\n",
+                maskString(switchMask),
+                (switchMask & 0x01) ? 1 : 0, (switchMask & 0x02) ? 1 : 0,
+                (switchMask & 0x04) ? 1 : 0, (switchMask & 0x08) ? 1 : 0);
   if (switchMask != 0 && switchMask != 0x0F) {
     Serial.println("SWITCH_TEST=PARTIAL_MASK_NOT_EVIDENCE_PRESENT");
   }
@@ -123,7 +129,7 @@ void loop() {
     int64_t square = (int64_t)dx * dx + (int64_t)dy * dy + (int64_t)dz * dz;
     deltaMg = (int)sqrtf((float)square);
     prevX = x; prevY = y; prevZ = z;
-    if (now - lastAccelPrint >= 500) {
+    if (now - lastAccelPrint >= ACCEL_PRINT_MS) {
       lastAccelPrint = now;
       Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld\n", x, y, z);
     }
@@ -148,7 +154,10 @@ void loop() {
   }
   if (candidateMask != switchMask && now - candidateSince >= 50) {
     switchMask = candidateMask;
-    Serial.printf("SWITCH_MASK=%s\n", maskString(switchMask));
+    Serial.printf("SWITCH_MASK=%s SW1=%d SW2=%d SW3=%d SW4=%d\n",
+                  maskString(switchMask),
+                  (switchMask & 0x01) ? 1 : 0, (switchMask & 0x02) ? 1 : 0,
+                  (switchMask & 0x04) ? 1 : 0, (switchMask & 0x08) ? 1 : 0);
     if (switchMask == 0x0F) Serial.println("SWITCH_TEST=ALL_FOUR_PRESSED");
     else if (switchMask == 0) Serial.println("SWITCH_TEST=NO_CORNER_PRESSED");
     else Serial.println("SWITCH_TEST=PARTIAL_MASK_NOT_EVIDENCE_PRESENT");

@@ -59,6 +59,8 @@ class SensorState:
     switch_mask: str = "0000"
     sw1: bool = False
     sw2: bool = False
+    sw3: bool = False
+    sw4: bool = False
     key: str = "-"
     leds: str = "UNKNOWN"
     sd: str = "UNKNOWN"
@@ -99,6 +101,16 @@ class SensorState:
         return {"roll_deg": roll, "pitch_deg": pitch, "yaw": None,
                 "gravity_mg": gravity, "valid": valid, "reason": reason}
 
+    def switch_state(self) -> str:
+        mask = self.switch_mask
+        if mask == "1111":
+            return "FULL"
+        if mask == "0000":
+            return "NONE"
+        if mask in ("0001", "0010", "0100", "1000"):
+            return "ONE_CORNER"
+        return "PARTIAL_FAULT"
+
     def as_json(self) -> dict[str, Any]:
         return {
             "connected": self.connected,
@@ -122,8 +134,11 @@ class SensorState:
             "reed": self.reed,
             "chain": self.chain,
             "switch_mask": self.switch_mask,
+            "switch_state": self.switch_state(),
             "sw1": self.sw1,
             "sw2": self.sw2,
+            "sw3": self.sw3,
+            "sw4": self.sw4,
             "key": self.key,
             "leds": self.leds,
             "sd": self.sd,
@@ -193,12 +208,24 @@ class Dashboard:
                     s.ldr_span = int(m.group(2))
                     if m.group(3):
                         s.light = m.group(3)
-            if line.startswith("SWITCH_MASK="):
-                m = re.search(r"MASK=(\d{4})\s+SW1=(\d)\s+SW2=(\d)", line)
+            if line.startswith("SWITCH_MASK=") or line.startswith("SWITCH_INITIAL_MASK="):
+                m = re.search(
+                    r"MASK=(\d{4})(?:\s+SW1=(\d))?(?:\s+SW2=(\d))?(?:\s+SW3=(\d))?(?:\s+SW4=(\d))?",
+                    line)
                 if m:
-                    s.switch_mask = m.group(1)
-                    s.sw1 = m.group(2) == "1"
-                    s.sw2 = m.group(3) == "1"
+                    mask = m.group(1)
+                    s.switch_mask = mask
+                    explicit = m.groups()[1:]
+                    if any(value is not None for value in explicit):
+                        for name, value in zip(("sw1", "sw2", "sw3", "sw4"), explicit):
+                            if value is not None:
+                                setattr(s, name, value == "1")
+                    else:
+                        # four-corner mask string prints bit3..bit0 = SW4..SW1
+                        s.sw1 = mask[3] == "1"
+                        s.sw2 = mask[2] == "1"
+                        s.sw3 = mask[1] == "1"
+                        s.sw4 = mask[0] == "1"
             if line.startswith("KEY_DOWN="):
                 s.key = line.split("=", 1)[1]
             if line.startswith("KEY_UP"):
@@ -227,10 +254,17 @@ class Dashboard:
                 m = re.search(r"\bDELTA_MG=(\d+)", body)
                 if m:
                     s.delta_mg = int(m.group(1))
-                for name in ("sw1", "sw2"):
+                explicit_switch_bits = False
+                for name in ("sw1", "sw2", "sw3", "sw4"):
                     m = re.search(rf"\b{name.upper()}=(\d)", body)
                     if m:
                         setattr(s, name, m.group(1) == "1")
+                        explicit_switch_bits = True
+                if not explicit_switch_bits and re.fullmatch(r"[01]{4}", s.switch_mask):
+                    s.sw1 = s.switch_mask[3] == "1"
+                    s.sw2 = s.switch_mask[2] == "1"
+                    s.sw3 = s.switch_mask[1] == "1"
+                    s.sw4 = s.switch_mask[0] == "1"
 
         self.update(mutate)
 
@@ -268,7 +302,7 @@ class Dashboard:
             self.update(lambda s: setattr(s, "rtc_valid", True))
             self.update(lambda s: setattr(s, "reed", "CLOSED"))
             self.update(lambda s: setattr(s, "light", "DARK"))
-            time.sleep(0.25)
+            time.sleep(0.1)
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -29,6 +29,7 @@
   .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .card { border:1px solid var(--line); background:#0e1628; border-radius:12px; padding:12px; min-height:86px; }
   .label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .detail { margin-top:6px; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
   .value { margin-top:7px; font-size:18px; font-weight:650; overflow-wrap:anywhere; }
   .value.small { font-size:14px; font-weight:550; }
   .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); } .muted { color:var(--muted); }
@@ -59,12 +60,12 @@
   <section class="panel">
     <h2>Fused sensor state</h2>
     <div class="grid">
-      <div class="card"><div class="label">MPU acceleration · mg</div><div id="accel" class="value small">—</div></div>
+      <div class="card"><div class="label">MPU acceleration (all 3 axes, mg)</div><div id="accel" class="value small">—</div><div id="accelMeta" class="detail">|a| —</div></div>
       <div class="card"><div class="label">Motion</div><div id="motion" class="value">—</div></div>
       <div class="card"><div class="label">RTC time (device)</div><div id="rtc" class="value small">—</div></div>
       <div class="card"><div class="label">Light breach</div><div id="light" class="value">—</div></div>
       <div class="card"><div class="label">Lid reed</div><div id="reed" class="value">—</div></div>
-      <div class="card"><div class="label">Evidence switches</div><div id="switches" class="value">—</div></div>
+      <div class="card"><div class="label">Evidence switches</div><div id="switches" class="value">—</div><div id="switchDetail" class="detail">SW1 — · SW2 — · SW3 — · SW4 —</div></div>
       <div class="card"><div class="label">LDR millivolts / span</div><div id="ldr" class="value small">—</div></div>
       <div class="card"><div class="label">Keypad</div><div id="key" class="value">—</div></div>
       <div class="card"><div class="label">MPU identity</div><div id="identity" class="value small">UNVERIFIED</div></div>
@@ -84,7 +85,8 @@ reference this instrument does not have. During handling, acceleration is not pu
 tilt display is held instead of inventing an orientation. Motion classes are threshold crossings on
 a 50 ms acceleration change (provisional, not bench-calibrated) and are not tamper verdicts.
 MPU identity is unverified (0x74) and angles are uncalibrated. The RTC may still show its reset date.
-Dashboard is local-only; it does not transmit custody data.
+Stage diagnostics stream acceleration at 10 Hz and the browser polls at 10 Hz. Dashboard is local-only;
+it does not transmit custody data.
 </footer>
 <script>
 const $ = id => document.getElementById(id);
@@ -105,7 +107,7 @@ async function poll() {
   } catch (error) {
     $('connection').textContent = 'Dashboard server unavailable';
   } finally {
-    setTimeout(poll, 500);
+    setTimeout(poll, 100);
   }
 }
 function renderState(s) {
@@ -114,7 +116,8 @@ function renderState(s) {
   $('connection').textContent = s.connected ? (fresh ? 'Live serial data' : 'Port open, data stale') : 'Disconnected';
   $('port').textContent = s.port;
   $('stage').textContent = s.stage;
-  $('accel').textContent = s.accel_mg.join(', ');
+  $('accel').textContent = `x ${s.accel_mg[0]} · y ${s.accel_mg[1]} · z ${s.accel_mg[2]} mg`;
+  $('accelMeta').textContent = s.orientation.gravity_mg === null ? '|a| —' : `|a| ${s.orientation.gravity_mg.toFixed(0)} mg`;
   $('motion').textContent = `${s.motion} · Δ ${s.delta_mg} mg`;
   $('motion').className = 'value ' + tone(s.motion);
   $('rtc').textContent = s.rtc_time + (s.rtc_valid ? '' : ' · invalid');
@@ -123,6 +126,10 @@ function renderState(s) {
   $('reed').textContent = s.reed;
   $('reed').className = 'value ' + tone(s.reed);
   $('switches').textContent = `${s.switch_mask} · ${s.chain}`;
+  $('switches').className = 'value ' + (s.switch_state === 'FULL' ? 'good'
+    : s.switch_state === 'NONE' ? 'muted'
+    : s.switch_state === 'ONE_CORNER' ? 'warn' : 'bad');
+  $('switchDetail').textContent = `SW1=${s.sw1 ? 1 : 0} · SW2=${s.sw2 ? 1 : 0} · SW3=${s.sw3 ? 1 : 0} · SW4=${s.sw4 ? 1 : 0}`;
   $('ldr').textContent = `${s.ldr_mv} mV · span ${s.ldr_span} mV`;
   $('key').textContent = s.key;
   $('identity').textContent = s.mpu_identity;
@@ -136,7 +143,7 @@ function renderState(s) {
     lastStable = {roll:o.roll_deg, pitch:o.pitch_deg};
     $('roll').textContent = fmt(o.roll_deg);
     $('pitch').textContent = fmt(o.pitch_deg);
-    note.textContent = 'Static tilt relative to gravity. Yaw/heading is not measurable from an accelerometer alone (no magnetometer, gyro unread). Angles are uncalibrated (chip ID 0x74).';
+    note.textContent = 'Static tilt relative to gravity. Roll uses Y,Z; pitch uses X plus the Y,Z magnitude — all three accelerometer axes are used. Yaw/heading is not observable without a magnetometer or external reference; gyro is unread as verified. Angles are uncalibrated (chip ID 0x74).';
     note.className = 'note';
   } else {
     $('roll').textContent = fmt(lastStable.roll) + ' held';

@@ -26,7 +26,30 @@ class DashboardTests(unittest.TestCase):
         self.assertFalse(state["sw1"])
         self.assertTrue(state["sw2"])
         self.assertEqual(state["switch_mask"], "0001")
+        self.assertEqual(state["switch_state"], "ONE_CORNER")
         self.assertEqual(state["ldr_span"], 187)
+
+    def test_parser_four_switch_mask_and_partial_fault(self):
+        self.d.parse_line("SWITCH_MASK=1010 SW1=0 SW2=1 SW3=0 SW4=1")
+        state = self.d.snapshot()
+        self.assertEqual(state["switch_mask"], "1010")
+        self.assertEqual(state["switch_state"], "PARTIAL_FAULT")
+        self.assertFalse(state["sw1"])
+        self.assertTrue(state["sw2"])
+        self.assertFalse(state["sw3"])
+        self.assertTrue(state["sw4"])
+        self.d.parse_line("CUSTODY_RTC_TIME=2000-01-01 00:12:14 VALID=1 MOTION=STABLE "
+                          "LIGHT=DARK REED=CLOSED SW1=1 SW2=1 SW3=1 SW4=1 MASK=1111")
+        state = self.d.snapshot()
+        self.assertEqual(state["switch_mask"], "1111")
+        self.assertEqual(state["switch_state"], "FULL")
+        self.assertTrue(state["sw1"] and state["sw2"] and state["sw3"] and state["sw4"])
+        self.d.parse_line("SWITCH_MASK=0100")
+        state = self.d.snapshot()
+        self.assertEqual(state["switch_mask"], "0100")
+        self.assertEqual(state["switch_state"], "ONE_CORNER")
+        self.assertTrue(state["sw3"])
+        self.assertFalse(state["sw4"])
 
     def test_live_orientation_samples(self):
         self.d.parse_line("MPU_FIRST_MG=-226,8,898")  # boot reference: not live

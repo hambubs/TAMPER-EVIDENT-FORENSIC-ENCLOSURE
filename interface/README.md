@@ -42,11 +42,11 @@ The host handles presentation only. The ESP32 remains the custody recorder.
 
 ## What the interface shows
 
-- MPU X/Y/Z acceleration in mg, motion class and delta.
+- MPU X/Y/Z acceleration in mg (all three axes) and magnitude, motion class and delta.
 - RTC time and validity.
 - LDR voltage/span and dark/bright-possible state.
 - Reed open/closed.
-- Evidence switch mask/chain and keypad.
+- Evidence switch mask/chain plus individual SW1–SW4 states; keypad.
 - SD/LED status when present.
 - A live box model rotated by **roll and pitch only**.
 - The recent serial evidence stream.
@@ -65,8 +65,9 @@ The accelerometer supports exactly four statements, and nothing beyond them:
 
 It cannot support: absolute path or trajectory, position, direction of travel, heading/yaw,
 distance, speed or velocity, number of moves, route, floor changes, impact force or drop height.
-Yaw is unobservable from a single gravity vector; the gyro registers are never read; there is no
-magnetometer, barometer or external reference. Deriving distance or velocity would require
+Yaw is unobservable from a single gravity vector; the fitted gyro (identity `0x74`) is not used as
+a verified heading source (Stage 9 only logs raw gyro register values tagged `UNVERIFIED`), and
+there is no magnetometer, barometer or external reference. Deriving distance or velocity would require
 double-integrating an uncalibrated, bias-affected acceleration signal, which drifts without bound
 and is not defensible as evidence.
 
@@ -81,8 +82,10 @@ use `diagnostics/stage09_motion_trace` plus `diagnostics/motion_trace.py`.
   wide diagnostic band (800–1250 mg). During handling/impact, the last stable orientation is held.
 - The fitted chip identifies as `0x74`, not MPU6050 `0x68`, and there is no calibration. Angles are
   approximate, not precision measurements.
-- The cumulative stages emit `MPU_ACCEL_MG` at 2 Hz for orientation; `MPU_FIRST_MG` is only a boot
-  reference for motion deltas and is never treated as live orientation data.
+- The cumulative stages stream `MPU_ACCEL_MG` at 10 Hz for orientation and the browser polls at
+  10 Hz; `MPU_FIRST_MG` is only a boot reference for motion deltas and is never treated as live
+  orientation data.
+- The fitted gyro registers are not used as a verified heading source.
 - RTC timestamps remain reset-default until a real time is set.
 
 ## Security
@@ -96,5 +99,5 @@ are sent to the browser. It is not a replacement for `verify/verify.py`; it is a
 python interface/test_dashboard.py
 ```
 
-Six tests cover stage parsing, axis signs, scale invariance, live-vs-boot samples, and motion /
-magnitude gating.
+Seven tests cover stage parsing (including four-corner masks), axis signs, scale invariance,
+live-vs-boot samples, and motion / magnitude gating.

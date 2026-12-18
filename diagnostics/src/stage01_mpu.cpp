@@ -38,7 +38,7 @@ void loop() {
     return;
   }
   uint32_t now = millis();
-  if (now - lastSample < 500) return;
+  if (now - lastSample < ACCEL_PRINT_MS) return;
   lastSample = now;
   uint8_t raw[6];
   if (!i2cRead(MPU, 0x3B, raw, 6)) {

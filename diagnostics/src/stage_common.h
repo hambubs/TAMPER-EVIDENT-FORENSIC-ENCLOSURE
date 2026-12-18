@@ -26,6 +26,10 @@ constexpr uint8_t PIN_SD_SCK = 12;
 constexpr uint8_t PIN_SD_MISO = 13;
 constexpr uint8_t PIN_RED = 47;
 
+// MPU is polled every 50 ms (20 Hz); stream to the host/dashboard at 10 Hz.
+// The previous 500 ms print capped live orientation at 2 Hz.
+constexpr uint32_t ACCEL_PRINT_MS = 100;
+
 constexpr uint8_t SAFE_INPUT_PINS[] = {
   4, 47, 1, 2, 5, 6, 7, 8, 9, 10,
   11, 12, 13, 14, 15, 16, 17, 18, 21, 46,

@@ -26,7 +26,7 @@ int deltaMg = 0;
 const char* motionClass = "UNKNOWN";
 const char* previousClass = "UNKNOWN";
 LdrState ldr;
-const char* lightState = "DARK";
+const char* lightState = "UNKNOWN";
 bool reedStable = true;
 bool chainStable = true;
 char activeKey = 0;
@@ -35,6 +35,7 @@ bool green = false;
 bool red = false;
 uint32_t candidateSince = 0;
 uint32_t lastSample = 0;
+uint32_t lastAccelPrint = 0;
 uint32_t lastRtc = 0;
 uint32_t lastLdr = 0;
 uint32_t lastKeyScan = 0;
@@ -199,6 +200,10 @@ void loop() {
     int64_t square = (int64_t)dx * dx + (int64_t)dy * dy + (int64_t)dz * dz;
     deltaMg = (int)sqrtf((float)square);
     prevX = x; prevY = y; prevZ = z;
+    if (now - lastAccelPrint >= ACCEL_PRINT_MS) {
+      lastAccelPrint = now;
+      Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld\n", x, y, z);
+    }
     classifyMotion();
   }
 

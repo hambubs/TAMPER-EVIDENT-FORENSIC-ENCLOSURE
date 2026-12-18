@@ -16,10 +16,15 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-EVENT = re.compile(r"SWITCH_MASK=(\d{4})(?:\s+SW1=(\d))?(?:\s+SW2=(\d))?")
+EVENT = re.compile(
+    r"SWITCH_MASK=(\d{4})(?:\s+SW1=(\d))?(?:\s+SW2=(\d))?"
+    r"(?:\s+SW3=(\d))?(?:\s+SW4=(\d))?"
+)
 
 ALL_TWO = {"0000", "0001", "0010", "0011"}
 NEED_TWO = {"0000", "0001", "0010"}
+SINGLE_FOUR = {"0001", "0010", "0100", "1000"}
+VALID_FOUR = {"0000", "1111"} | SINGLE_FOUR
 
 
 def verify(mode: str, lines: list[str], strict: bool) -> int:
@@ -29,33 +34,52 @@ def verify(mode: str, lines: list[str], strict: bool) -> int:
         match = EVENT.search(line)
         if not match:
             continue
-        mask, sw1, sw2 = match.groups()
+        mask, sw1, sw2, sw3, sw4 = match.groups()
         counts[mask] += 1
-        expected_sw1 = str((int(mask, 2) >> 1) & 1)
-        expected_sw2 = str(int(mask, 2) & 1)
-        if (sw1 is not None and sw1 != expected_sw1) or (sw2 is not None and sw2 != expected_sw2):
+        value = int(mask, 2)
+        if mode == "two":
+            # Legacy partial-hardware stage: SW1=bit1, SW2=bit0.
+            expected = {"SW1": (value >> 1) & 1, "SW2": value & 1}
+            observed = {"SW1": sw1, "SW2": sw2}
+        else:
+            # Four-corner stage: SW1=bit0, SW2=bit1, SW3=bit2, SW4=bit3.
+            expected = {"SW1": value & 1, "SW2": (value >> 1) & 1,
+                        "SW3": (value >> 2) & 1, "SW4": (value >> 3) & 1}
+            observed = {"SW1": sw1, "SW2": sw2, "SW3": sw3, "SW4": sw4}
+        if any(seen is not None and seen != str(expected[name])
+               for name, seen in observed.items()):
             mismatches += 1
             print(f"FAIL  {line.strip()}")
 
+    partials: dict[str, int] = {}
     if mode == "two":
         allowed = ALL_TWO
         needed = set(NEED_TWO)
+        invalid: list[str] = []
     elif mode == "four":
-        allowed = {format(value, "04b") for value in range(16)}
-        needed = {"0000", "1111"}
+        partials = {m: c for m, c in counts.items() if m not in VALID_FOUR}
+        allowed = VALID_FOUR if strict else {format(v, "04b") for v in range(16)}
+        needed = {"0000", "1111"} | (SINGLE_FOUR if strict else set())
+        invalid = sorted(partials) if strict else []
     else:
         raise SystemExit(f"unknown mode {mode}")
 
-    invalid = sorted(set(counts) - allowed)
+    unexpected = sorted(set(counts) - allowed)
+    if mode == "two":
+        invalid = unexpected
     missing = sorted(needed - set(counts))
     for mask, count in sorted(counts.items()):
         print(f"MASK {mask}  events={count}")
     if mismatches:
-        print(f"FAIL  {mismatches} event(s) have inconsistent SW1/SW2 bits")
+        print(f"FAIL  {mismatches} event(s) have inconsistent SW bit labels")
     if invalid:
-        print(f"FAIL  illegal mask(s) observed: {', '.join(invalid)}")
+        print(f"FAIL  illegal/partial mask(s) observed: {', '.join(invalid)}")
     if missing:
         print(f"FAIL  required mask(s) missing: {', '.join(missing)}")
+    if mode == "four" and partials:
+        print("NOTE  multi-corner partial masks are faults, not evidence present:")
+        for mask, count in sorted(partials.items()):
+            print(f"      {mask} events={count}")
 
     simultaneous = "0011" in counts if mode == "two" else True
     if mismatches or invalid or missing:
@@ -70,11 +94,6 @@ def verify(mode: str, lines: list[str], strict: bool) -> int:
         print("SWITCH_RECORD=PARTIAL_PASS  SW1 and SW2 individually verified; 0011 still missing")
     elif mode == "four":
         full = counts.get("1111", 0)
-        partials = {m: c for m, c in counts.items() if m not in {"0000", "1111"}}
-        if partials:
-            print("NOTE  partial masks observed; they are faults, not evidence present:")
-            for mask, count in sorted(partials.items()):
-                print(f"      {mask} events={count}")
         print(f"SWITCH_RECORD={'PASS' if full else 'FAIL'}  full-mask events={full}")
         if not full:
             return 1

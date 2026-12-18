@@ -118,6 +118,23 @@ SD and custody behaviour on hardware is untested.
 No path, position, heading, distance or velocity is estimated. The gyro registers are optional,
 read-only and tagged `UNVERIFIED`.
 
+## 3b. Four-corner switch, LDR polarity and refresh fixes — built and parser-tested
+
+- All 10 diagnostic environments build **SUCCESS** after the shared header/loop changes.
+- Live COM6 capture after uploading `stage05_switches`: banner `STAGE05_FOUR_SWITCHES`,
+  `MPU_ADDR=0x69 WHO_AM_I=0x74`, `RTC_STATUS=ACK_AT_0x68`, initial mask `0000`, and
+  `MPU_LINES=51 OVER_5.00s RATE=10.0Hz` (previously 2 Hz).
+- LDR diagnostic now uses the measured polarity (covering raises `LDR_MV`) and reports `UNKNOWN`
+  until the observed span is >=200 mV. New live capture reached only 75 mV span at ambient light,
+  so LDR responsiveness and dark/bright polarity still require a cover/uncover test.
+- Switch mapping is now SW1=bit0, SW2=bit1, SW3=bit2, SW4=bit3 (GPIO42/41/40/39). The previously
+  flashed `stage05_two_switches` program ignored SW3/SW4 and used the legacy SW1=bit1/SW2=bit0
+  order, which explains inaccurate masks.
+- Parser/orientation tests: 7/7 PASS (`interface/test_dashboard.py`), 5/5 PASS
+  (`diagnostics/tests/test_motion_trace.py`), 5/5 PASS (`diagnostics/tests/test_switch_verify.py`).
+- **Not yet verified:** individual press/release of SW1–SW4, all-four `1111`, and multi-corner
+  partial masks on the new four-switch program; LDR cover/uncover on the new polarity logic.
+
 ## 4. Wiring — verified against the firmware, not against the bench
 
 Command: `python hardware/breadboard_checks.py`
