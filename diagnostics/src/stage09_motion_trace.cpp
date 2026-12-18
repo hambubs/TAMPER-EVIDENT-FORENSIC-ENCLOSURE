@@ -4,8 +4,6 @@
 #include "stage_components.h"
 #include <esp_timer.h>
 
-constexpr uint8_t MPU_TRACE_ADDR = 0x69;
-constexpr uint8_t MPU_REG_GYRO_XOUT_H = 0x43;   // candidate address, UNVERIFIED part
 constexpr uint32_t TRACE_SAMPLE_MS = 50;        // 20 Hz effective poll, same as firmware
 constexpr uint32_t HEARTBEAT_MS = 2000;
 
@@ -14,15 +12,6 @@ uint8_t identity = 0;
 uint32_t seq = 0;
 uint32_t lastSample = 0;
 uint32_t lastBeat = 0;
-
-bool readGyroRaw(int16_t out[3]) {
-  uint8_t raw[6];
-  if (!i2cReadOn(Wire, MPU_TRACE_ADDR, MPU_REG_GYRO_XOUT_H, raw, 6)) return false;
-  out[0] = (int16_t)((raw[0] << 8) | raw[1]);
-  out[1] = (int16_t)((raw[2] << 8) | raw[3]);
-  out[2] = (int16_t)((raw[4] << 8) | raw[5]);
-  return true;
-}
 
 void setup() {
   stageBoot("STAGE09_MOTION_TRACE  raw acceleration stream only",
@@ -59,7 +48,7 @@ void loop() {
     return;
   }
   int16_t gyro[3] = {0, 0, 0};
-  bool gyroOk = readGyroRaw(gyro);
+  bool gyroOk = mpuReadGyroRaw(gyro);
   uint64_t upMs = static_cast<uint64_t>(esp_timer_get_time()) / 1000ULL;
   long magnitude = lround(sqrtf((float)(x * x + y * y + z * z)));
 

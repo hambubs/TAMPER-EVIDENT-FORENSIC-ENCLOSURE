@@ -22,9 +22,12 @@ The 26MSDFR022 enclosure has none of the required reference inputs:
 - no optical-flow sensor
 - no camera
 - no GPS/external fix
-- no verified gyro stream; `WHO_AM_I=0x74` and gyro registers are unverified
+- no verified gyro identity or scale; `WHO_AM_I=0x74` and the MPU-6050 register-map assumption
+  remain unverified (cumulative stages stream raw ticks to the host dashboard for relative-yaw
+  calibration, but that is not an absolute heading reference)
 - no accelerometer calibration for the installed clone
-- no proven orientation filter during motion
+- no proven orientation filter during motion (the dashboard's gyro propagation is uncalibrated
+  and relative)
 
 Therefore only the sample-capture concept is reused. No position, velocity, heading, distance or
 path estimate is produced by this repository.
@@ -55,7 +58,7 @@ Supported:
 Not supported:
 
 - position, path, trajectory
-- direction of travel, heading/yaw
+- absolute heading / compass yaw (relative host-side gyro yaw is not an absolute heading)
 - distance, speed, velocity
 - route, floor changes, number of moves
 - impact force or drop height

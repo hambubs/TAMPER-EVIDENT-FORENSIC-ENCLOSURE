@@ -135,6 +135,35 @@ read-only and tagged `UNVERIFIED`.
 - **Not yet verified:** individual press/release of SW1–SW4, all-four `1111`, and multi-corner
   partial masks on the new four-switch program; LDR cover/uncover on the new polarity logic.
 
+## 3c. Gyro stream, relative-yaw calibration and three-axis dashboard — built and static-live-tested
+
+- All 10 diagnostic environments build **SUCCESS**; integrated firmware builds **SUCCESS** (RAM 7.8%,
+  25,416 B / Flash 6.4%, 416,816 B). The integrated firmware was not flashed or run on hardware in
+  this update.
+- Shared MPU init writes `GYRO_CONFIG=0x00` and reads raw gyro registers `0x43`–`0x48` using the
+  MPU-6050 register-map **assumption**. The fitted module still reports `WHO_AM_I=0x74`, so neither
+  the chip identity nor the assumed `131 LSB/(deg/s)` (±250 dps) scale is verified; boot lines are
+  tagged `ID_UNVERIFIED`.
+- Cumulative stages 1–8 now emit paired `MPU_ACCEL_MG` and `MPU_GYRO_RAW` lines with `UP_MS` at
+  10 Hz (20 Hz polling). Stage 09 remains a raw-sample trace only and still makes no path, position,
+  heading, distance or velocity estimate.
+- Live COM6 capture after uploading `stage05_switches`: `MPU_GYRO_CONFIG=FS_250DPS_ASSUMED_131LSB_PER_DPS_ID_UNVERIFIED`,
+  `MPU_ADDR=0x69 WHO_AM_I=0x74`, paired accel/gyro lines at 100 ms spacing. The host dashboard
+  collected 20 quiet static samples, measured zero-rate bias `[-435.5, 121.0, 159.0]` raw ticks,
+  and reported `READY_RELATIVE_YAW`, roll `-1.18°`, pitch `+5.96°`, relative yaw `-0.09°` while the
+  box sat stationary. A prior 73-sample static Stage 09 capture measured raw gyro means/stds of
+  `gx -433.1 ± 4.4`, `gy +119.6 ± 5.7`, `gz +154.5 ± 6.4` ticks.
+- Dashboard fusion: roll `atan2(y,z)` and pitch `atan2(-x,sqrt(y^2+z^2))` are gravity-referenced
+  only while `MOTION_CLASS=STABLE` and `|a|` is 800–1250 mg; all three gyro axes are quaternion-
+  integrated with yaw zeroed at calibration, and attitude switches to `GYRO_PROPAGATED` during
+  motion. Yaw is explicitly labelled relative, not compass heading.
+- Tests: **21/21 PASS** (`interface/test_dashboard.py` 11, `diagnostics/tests/test_motion_trace.py`
+  5, `diagnostics/tests/test_switch_verify.py` 5). Dashboard HTTP `GET /`, `GET /api/state` and
+  `POST /api/calibrate` were exercised locally; the demo loop reached `READY_RELATIVE_YAW`.
+- **Not yet verified physically:** rotation response, axis signs, assumed scale, a 360° return
+  check, drift rate, calibration under real handling, and live integrated firmware. Absolute
+  compass heading is impossible with the fitted sensors (no magnetometer or external reference).
+
 ## 4. Wiring — verified against the firmware, not against the bench
 
 Command: `python hardware/breadboard_checks.py`
@@ -184,3 +213,7 @@ MPU6050, LEDs/resistors, reed and SD VCC stay disconnected, and modules are re-a
 9. **Light-tightness** at the lid seam, LED holes and inlet, plus LDR dark/bright millivolts and a
    successful `LDR DARK`/`LDR LIGHT`/`LDR APPLY` calibration (>200 mV span).
 10. **Printed mass** on a scale, and a full seal/handover/ACK/power-cut test on hardware.
+11. **Gyro relative yaw on the real box**: rotate left/right, verify axis signs and the assumed
+    `131 LSB/(deg/s)` scale with a measured 360° return, and estimate drift after re-zeroing.
+12. **Absolute compass heading**: blocked by hardware; requires adding a magnetometer or another
+    external heading reference. Gyro integration alone cannot supply it.

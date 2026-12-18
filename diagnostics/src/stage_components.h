@@ -7,6 +7,14 @@
 constexpr uint8_t MPU_BUS = 0x69;
 constexpr uint8_t RTC_BUS = 0x68;
 
+// MPU-6050 register-map assumptions, NOT a verified identity for this module:
+// the fitted part answers WHO_AM_I=0x74. GYRO_CONFIG=0 selects +/-250 dps,
+// whose register-map sensitivity is 131 LSB/(deg/s). That scale is applied
+// only on the host and is always labelled ASSUMED/UNVERIFIED.
+constexpr uint8_t MPU_REG_GYRO_CONFIG = 0x1B;
+constexpr uint8_t MPU_REG_GYRO_XOUT_H = 0x43;
+constexpr uint8_t MPU_GYRO_FS_250 = 0x00;
+
 uint8_t fromBcd(uint8_t value) {
   return (value >> 4) * 10 + (value & 0x0F);
 }
@@ -19,7 +27,9 @@ bool mpuInit() {
   i2cWrite(MPU_BUS, 0x1A, 0x03);
   i2cWrite(MPU_BUS, 0x19, 0x09);
   i2cWrite(MPU_BUS, 0x1C, 0x00);
+  i2cWrite(MPU_BUS, MPU_REG_GYRO_CONFIG, MPU_GYRO_FS_250);
   delay(20);
+  Serial.println("MPU_GYRO_CONFIG=FS_250DPS_ASSUMED_131LSB_PER_DPS_ID_UNVERIFIED");
   return true;
 }
 
@@ -33,6 +43,30 @@ bool mpuRead(long& x, long& y, long& z) {
   y = lround(ay * 1000.0f / 16384.0f);
   z = lround(az * 1000.0f / 16384.0f);
   return true;
+}
+
+bool mpuReadGyroRaw(int16_t out[3]) {
+  uint8_t raw[6];
+  if (!i2cRead(MPU_BUS, MPU_REG_GYRO_XOUT_H, raw, 6)) return false;
+  out[0] = (int16_t)((raw[0] << 8) | raw[1]);
+  out[1] = (int16_t)((raw[2] << 8) | raw[3]);
+  out[2] = (int16_t)((raw[4] << 8) | raw[5]);
+  return true;
+}
+
+// One paired 10 Hz stream for the host dashboard. Raw gyro ticks are sent so
+// calibration and the assumed 131 LSB/(deg/s) scale stay host-side and visible.
+void mpuPrintLive(long x, long y, long z, uint32_t upMs) {
+  Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld UP_MS=%lu\n",
+                x, y, z, (unsigned long)upMs);
+  int16_t gyro[3] = {0, 0, 0};
+  if (mpuReadGyroRaw(gyro)) {
+    Serial.printf("MPU_GYRO_RAW=%d,%d,%d UP_MS=%lu\n",
+                  gyro[0], gyro[1], gyro[2], (unsigned long)upMs);
+  } else {
+    Serial.printf("MPU_GYRO_STATUS=READ_FAILED UP_MS=%lu\n",
+                  (unsigned long)upMs);
+  }
 }
 
 uint8_t mpuIdentity(uint8_t& who) {

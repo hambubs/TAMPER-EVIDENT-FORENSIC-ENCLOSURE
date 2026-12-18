@@ -23,9 +23,9 @@ If raw serial output scrolls too fast during manual switch/key/LED tests, use th
 python diagnostics\serial_watch.py --port COM6
 ```
 
-It suppresses repeated `LDR_MV`/`MPU_ACCEL_MG` samples, prints real events immediately, and shows a
-summary every 2 seconds. Use `--raw` only when you truly need every line. The browser dashboard is
-the better choice when it is available:
+It suppresses repeated `LDR_MV`/`MPU_ACCEL_MG`/`MPU_GYRO_RAW` samples, prints real events
+immediately, and shows a summary every 2 seconds. Use `--raw` only when you truly need every line.
+The browser dashboard is the better choice when it is available:
 
 ```powershell
 python interface\dashboard.py --port COM6
@@ -81,15 +81,36 @@ reports `UNKNOWN` until a >=200 mV span is seen, then `DARK` near the dark endpo
 indicator, not proof of opening. The final firmware does not hardcode polarity; calibrate it with
 `LDR DARK` and `LDR LIGHT` serial commands.
 
-Cumulative stages poll the MPU at 20 Hz and print `MPU_ACCEL_MG` at 10 Hz; the browser dashboard
-polls at 10 Hz. The old 500 ms print (2 Hz) is what made live orientation look laggy.
+Cumulative stages poll the MPU at 20 Hz and print paired `MPU_ACCEL_MG` and `MPU_GYRO_RAW` lines
+at 10 Hz, each carrying the device timestamp `UP_MS`. The browser dashboard polls at 10 Hz. The old
+500 ms print (2 Hz) is what made live orientation look laggy.
+
+## Gyro stream and relative-yaw calibration
+
+`mpuInit()` writes `GYRO_CONFIG=0x00` (±250 dps) using the MPU-6050 register map; the fitted module
+still reports `WHO_AM_I=0x74`, so that register map and the nominal 131 LSB/(deg/s) sensitivity are
+ASSUMED. Raw ticks are streamed from the device; the 131 scale is applied only on the host and is
+labelled unverified.
+
+A live COM6 capture after uploading the updated `stage05_switches` printed paired 10 Hz lines and
+`MPU_GYRO_CONFIG=FS_250DPS_ASSUMED_131LSB_PER_DPS_ID_UNVERIFIED`. Before calibration, 73 stationary
+stage-09 samples gave raw gyro means/stds of gx −433.1 ± 4.4, gy +119.6 ± 5.7, gz +154.5 ± 6.4 ticks
+(ranges −445..−422, 106..132, 141..173). This proves the gyro registers respond and are stable, but
+**axis response to real rotation has not yet been physically verified**.
+
+Zero-rate bias is calibrated on the host dashboard, not in firmware: put the box flat and still for
+about 2 seconds (20 samples at 10 Hz). The median raw value per axis becomes the bias; a quiet-window
+spread check (100 ticks peak-to-peak) rejects calibration while the box is being turned. Yaw is then
+integrated from all three corrected axes with a quaternion, zeroed at calibration, and reset by the
+dashboard's **Re-zero gyro / yaw** button. It is relative yaw, not absolute compass heading.
 
 ## MPU identity warning
 
 The fitted MPU module answered at `0x69` but returned **`WHO_AM_I=0x74`**, not the MPU6050 value
 `0x68`. Stage 1 therefore prints `ID_UNVERIFIED_REGISTER_READ_OK` if its registers respond. This
 is **not** proof that the chip is a genuine MPU6050. Accept it only after tilt produces smooth,
-repeatable acceleration changes; the exact chip identity remains unverified.
+repeatable acceleration changes and rotation produces smooth, repeatable gyro changes; the exact
+chip identity remains unverified.
 
 ## Supply rules
 

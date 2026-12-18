@@ -21,7 +21,7 @@ Parametric screwless enclosure, ESP32-S3 firmware, offline verifier, two-breadbo
 - `hardware/snap_fit_checks.py` — historical snap-design layout and tolerance checks.
 - `hardware/verify_stl.py` — mesh degeneracy, manifold, bounds and signed-volume validator.
 - `diagnostics/` - cumulative upload-and-test programs for MPU6050, RTC, LDR, reed, switch chain, keypad, LEDs and SD; each leaves unrelated GPIOs as inputs.
-- `interface/` - localhost HTML custody dashboard with live sensor fusion and an accelerometer-only roll/pitch box view; host Python + pyserial, no framework.
+- `interface/` - localhost HTML custody dashboard with live sensor fusion and a 3D box view (static gravity roll/pitch plus relative gyro yaw; not compass heading); host Python + pyserial, no framework.
 - `firmware/` — PlatformIO ESP32-S3 firmware.
 - `verify/verify.py` — independent SHA-256/HMAC/sequence/anchor verifier.
 - `verify/test_verify.py` — adversarial verifier tests.
@@ -139,7 +139,7 @@ The verifier detects sequence gaps, broken links, payload/hash edits, wrong-key 
 
 - The STLs are geometrically validated and print-ready as mesh files, but physical fit, clip strength and print tolerances remain unverified until the coupon and enclosure are printed and assembled.
 - Actual ESP32-S3 clone header behaviour, MPU6050-compatible 0x74 identity, DS3231 RTC bus 0x57 extra device, Catalex SD regulator/level shifter, DS3231 charging circuit, switch corner geometry and measured LDR values require bench confirmation.
-- **The accelerometer is an orientation and event instrument, not a navigation instrument.** It records timestamped samples, gravity-relative tilt while at rest, tilt changes, and handling/impact-threshold events. It cannot establish position, path, direction of travel, heading, distance or velocity: yaw is unobservable without a magnetometer, the gyro is never used as verified, and no external reference (GPS, map, camera) exists in this design.
+- **The accelerometer/gyro is an orientation and event instrument, not a navigation instrument.** It records timestamped samples, gravity-relative roll/pitch tilt while at rest, tilt changes, handling/impact-threshold events, and gyro-integrated yaw relative to a stationary calibration zero. It cannot establish absolute compass heading, position, path, direction of travel in a map frame, distance or velocity: absolute heading needs a magnetometer or external reference, the fitted gyro identity (`WHO_AM_I=0x74`) and assumed `131 LSB/(deg/s)` scale are unverified, and relative yaw drifts. No external reference (GPS, map, camera) exists in this design.
 - A PIN is role attribution, not proof of human identity.
 - HMAC on an unfused development board is not production-grade key protection.
 - The system is tamper-evident, not tamper-proof. Unpowered physical access can leave no electronic observation; numbered seals and photographs remain necessary.

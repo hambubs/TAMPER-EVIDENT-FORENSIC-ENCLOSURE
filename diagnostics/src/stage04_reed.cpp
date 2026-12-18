@@ -110,7 +110,7 @@ void loop() {
     prevX = x; prevY = y; prevZ = z;
     if (now - lastAccelPrint >= ACCEL_PRINT_MS) {
       lastAccelPrint = now;
-      Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld\n", x, y, z);
+      mpuPrintLive(x, y, z, now);
     }
     classifyMotion();
   }

@@ -1,5 +1,5 @@
 // STAGE 01: MPU6050-only diagnostic. AD0 must be tied to 3.3 V (address 0x69).
-#include "stage_common.h"
+#include "stage_components.h"
 
 constexpr uint8_t MPU = 0x69;
 bool ready = false;
@@ -27,7 +27,9 @@ void setup() {
   i2cWrite(MPU, 0x1A, 0x03);
   i2cWrite(MPU, 0x19, 0x09);
   i2cWrite(MPU, 0x1C, 0x00);
+  i2cWrite(MPU, MPU_REG_GYRO_CONFIG, MPU_GYRO_FS_250);
   delay(20);
+  Serial.println("MPU_GYRO_CONFIG=FS_250DPS_ASSUMED_131LSB_PER_DPS_ID_UNVERIFIED");
   ready = true;
 }
 
@@ -53,7 +55,15 @@ void loop() {
   long y = lround(ay * 1000.0f / 16384.0f);
   long z = lround(az * 1000.0f / 16384.0f);
   long magnitude = lround(sqrtf((float)(x * x + y * y + z * z)));
-  Serial.printf("ACCEL_MG=%ld,%ld,%ld MAGNITUDE_MG=%ld\n", x, y, z, magnitude);
+  Serial.printf("ACCEL_MG=%ld,%ld,%ld MAGNITUDE_MG=%ld UP_MS=%lu\n",
+                x, y, z, magnitude, (unsigned long)now);
+  int16_t gyro[3] = {0, 0, 0};
+  if (mpuReadGyroRaw(gyro)) {
+    Serial.printf("MPU_GYRO_RAW=%d,%d,%d UP_MS=%lu\n",
+                  gyro[0], gyro[1], gyro[2], (unsigned long)now);
+  } else {
+    Serial.printf("MPU_GYRO_STATUS=READ_FAILED UP_MS=%lu\n", (unsigned long)now);
+  }
   Serial.println(identity == 0x68
                  ? "MPU_STATUS=ID_OK_REGISTER_READ_OK; tilt and watch values change"
                  : "MPU_STATUS=ID_UNVERIFIED_REGISTER_READ_OK; tilt response required");

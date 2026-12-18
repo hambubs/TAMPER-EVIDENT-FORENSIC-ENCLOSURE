@@ -4,9 +4,9 @@ Usage:
     python diagnostics/serial_watch.py --port COM6
     python diagnostics/serial_watch.py --file diagnostics/stage5a_switch_capture.log
 
-Default behavior hides repeated LDR_MV / MPU_ACCEL_MG noise, prints real events
-immediately, and prints a compact summary every 2 seconds. The hardware keeps its
-normal 20 Hz sensing; only the console display is decimated.
+Default behavior hides repeated LDR_MV / MPU_ACCEL_MG / MPU_GYRO_RAW noise,
+prints real events immediately, and prints a compact summary every 2 seconds.
+The hardware keeps its normal 20 Hz sensing; only the console display is decimated.
 """
 from __future__ import annotations
 
@@ -22,11 +22,12 @@ except ImportError as exc:  # pragma: no cover
 
 EVENT_PREFIXES = (
     "STAGE", "MPU_BUS", "RTC_BUS", "MPU_STATUS", "RTC_STATUS", "MPU_ADDR",
+    "MPU_GYRO_CONFIG", "MPU_GYRO_STATUS",
     "SWITCH", "REED", "CHAIN", "KEY_", "MOTION_CLASS", "SD_STATUS",
     "LDR_STATUS", "LEDS", "EVIDENCE", "ALIVE", "FAULT", "FAIL", "PASS",
     "ERROR", "WARNING", "COMMAND", "TEST", "STATUS",
 )
-NOISE_PREFIXES = ("LDR_MV=", "MPU_ACCEL_MG=", "MPU_FIRST_MG=")
+NOISE_PREFIXES = ("LDR_MV=", "MPU_ACCEL_MG=", "MPU_FIRST_MG=", "MPU_GYRO_RAW=")
 
 
 class State:
@@ -35,6 +36,7 @@ class State:
         self.ldr_light: str = "-"
         self.motion: str = "-"
         self.accel: str = "-"
+        self.gyro: str = "-"
         self.rtc: str = "-"
         self.reed: str = "-"
         self.mask: str = "-"
@@ -51,6 +53,9 @@ class State:
         m = re.search(r"MPU_ACCEL_MG=(-?\d+),(-?\d+),(-?\d+)", line)
         if m:
             self.accel = ",".join(m.groups())
+        m = re.search(r"MPU_GYRO_RAW=(-?\d+),(-?\d+),(-?\d+)", line)
+        if m:
+            self.gyro = ",".join(m.groups())
         m = re.search(r"CUSTODY_RTC_TIME=([0-9\-]+ [0-9:]+)", line)
         if m:
             self.rtc = m.group(1)
@@ -62,9 +67,9 @@ class State:
             self.mask = m.group(1)
 
     def summary_line(self) -> str:
-        return ("SUMMARY  LDR={} mV ({})  MPU={} mg  MOTION={}  "
+        return ("SUMMARY  LDR={} mV ({})  MPU={} mg  GYRO={} raw  MOTION={}  "
                 "REED={}  MASK={}  RTC={}").format(
-            self.ldr_mv, self.ldr_light, self.accel, self.motion,
+            self.ldr_mv, self.ldr_light, self.accel, self.gyro, self.motion,
             self.reed, self.mask, self.rtc)
 
 

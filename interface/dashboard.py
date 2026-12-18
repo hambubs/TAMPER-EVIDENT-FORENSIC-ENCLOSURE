@@ -4,6 +4,13 @@ Python runs on the HOST computer, not on the ESP32. The ESP32 streams cumulative
 stage diagnostics over its CH343 USB-UART link. This process reads the stream,
 fuses the fields into one state, and serves the browser UI from static/index.html.
 
+Orientation:
+  - roll/pitch are gravity-relative when the static gate passes (STABLE and
+    800-1250 mg), using the accelerometer only.
+  - yaw is RELATIVE to the gyro zero point set during stationary calibration.
+    It is integrated from all three raw gyro axes (quaternion), corrected by
+    the accelerometer when static. It is not an absolute compass heading.
+
 Usage:
     python interface/dashboard.py --port COM6
     python interface/dashboard.py --demo --http 8765
@@ -34,6 +41,77 @@ except ImportError as exc:  # pragma: no cover
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 
+# Static-tilt diagnostic band carried over from the accelerometer-only view.
+# This is a deliberately wide diagnostic gate, not a calibrated spec limit.
+STATIC_MIN_MG = 800.0
+STATIC_MAX_MG = 1250.0
+
+# Gyro scale is an MPU-6050 register-map ASSUMPTION, not verified on WHO_AM_I=0x74:
+# GYRO_CONFIG=0 selects +/-250 dps; the MPU-6050 register map gives 131 LSB/(deg/s).
+# The same factor is applied to X/Y/Z. A physical 360-degree check is still required.
+GYRO_LSB_PER_DPS = 131.0
+
+# Stationary zero-rate calibration: 20 paired samples at the 10 Hz live stream =
+# 2 s. Mean static noise measured on the fitted 0x74 module was ~4.4-6.4 raw ticks
+# (5 s capture, 73 samples); 100 ticks peak-to-peak is a conservative motion-reject
+# guard, not a sensor specification.
+GYRO_CAL_SAMPLES = 20
+GYRO_CAL_MAX_SPREAD_RAW = 100.0
+
+# Reject integration across long serial gaps instead of fabricating a large step.
+GYRO_MAX_STEP_S = 0.5
+
+
+def _quat_mul(a: list[float], b: list[float]) -> list[float]:
+    w1, x1, y1, z1 = a
+    w2, x2, y2, z2 = b
+    return [
+        w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
+        w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
+        w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+        w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
+    ]
+
+
+def _quat_normalize(q: list[float]) -> list[float]:
+    norm = math.sqrt(sum(v * v for v in q))
+    if norm == 0.0:
+        return [1.0, 0.0, 0.0, 0.0]
+    return [v / norm for v in q]
+
+
+def _quat_from_euler(roll_rad: float, pitch_rad: float, yaw_rad: float) -> list[float]:
+    """Body-to-world quaternion for ZYX order: R = Rz(yaw) Ry(pitch) Rx(roll)."""
+    cr, sr = math.cos(roll_rad / 2.0), math.sin(roll_rad / 2.0)
+    cp, sp = math.cos(pitch_rad / 2.0), math.sin(pitch_rad / 2.0)
+    cy, sy = math.cos(yaw_rad / 2.0), math.sin(yaw_rad / 2.0)
+    qx = [cr, sr, 0.0, 0.0]
+    qy = [cp, 0.0, sp, 0.0]
+    qz = [cy, 0.0, 0.0, sy]
+    return _quat_normalize(_quat_mul(_quat_mul(qz, qy), qx))
+
+
+def _quat_to_euler(q: list[float]) -> tuple[float, float, float]:
+    """Return (roll, pitch, yaw) in radians for the ZYX body-to-world quaternion."""
+    w, x, y, z = q
+    roll = math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+    sin_pitch = max(-1.0, min(1.0, 2.0 * (w * y - z * x)))
+    pitch = math.asin(sin_pitch)
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    return roll, pitch, yaw
+
+
+def _quat_integrate(q: list[float], omega_dps: list[float], dt_s: float) -> list[float]:
+    """Integrate a body-frame angular rate (deg/s) over dt_s using an exact step."""
+    wx, wy, wz = (v * math.pi / 180.0 for v in omega_dps)
+    norm = math.sqrt(wx * wx + wy * wy + wz * wz)
+    if norm == 0.0 or dt_s <= 0.0:
+        return q
+    half = 0.5 * norm * dt_s
+    s = math.sin(half) / norm
+    dq = [math.cos(half), wx * s, wy * s, wz * s]
+    return _quat_normalize(_quat_mul(q, dq))
+
 
 @dataclass
 class SensorState:
@@ -46,6 +124,7 @@ class SensorState:
     mpu_ok: bool | None = None
     mpu_identity: str = "UNKNOWN"
     accel_mg: list[int] = field(default_factory=lambda: [0, 0, 0])
+    accel_up_ms: int | None = None
     delta_mg: int = 0
     motion: str = "UNKNOWN"
     rtc_ok: bool | None = None
@@ -64,6 +143,19 @@ class SensorState:
     key: str = "-"
     leds: str = "UNKNOWN"
     sd: str = "UNKNOWN"
+
+    # Relative-yaw estimator state. gyro_raw ticks are device values; bias is
+    # calibrated on the host while the static gate passes.
+    gyro_raw: list[int] = field(default_factory=lambda: [0, 0, 0])
+    gyro_ok: bool = False
+    gyro_cal_ready: bool = False
+    gyro_cal_samples: list[list[int]] = field(default_factory=list, repr=False)
+    gyro_bias_raw: list[float] | None = None
+    gyro_cal_count: int = 0
+    last_gyro_up_ms: int | None = None
+    last_gyro_host_s: float | None = None
+    quat: list[float] = field(default_factory=lambda: [1.0, 0.0, 0.0, 0.0])
+    attitude_source: str = "NONE"
     log: deque[str] = field(default_factory=lambda: deque(maxlen=120), repr=False)
 
     def note(self, line: str) -> None:
@@ -71,35 +163,201 @@ class SensorState:
         self.last_update = time.time()
         self.log.append(line)
 
-    def orientation(self) -> dict[str, Any]:
-        """Accelerometer-only tilt. No absolute yaw/heading is available.
-
-        roll  = atan2(y, z)
-        pitch = atan2(-x, sqrt(y*y + z*z))
-        Inputs are the measured mg values, so the equations are unitless.
-        During acceleration the vector includes dynamic acceleration, not just g.
-        """
+    def accel_magnitude(self) -> float | None:
         x, y, z = self.accel_mg
         if x == 0 and y == 0 and z == 0:
-            return {"roll_deg": None, "pitch_deg": None, "yaw": None,
-                    "gravity_mg": None, "valid": False,
-                    "reason": "No acceleration sample"}
-        roll = math.degrees(math.atan2(y, z))
-        pitch = math.degrees(math.atan2(-x, math.sqrt(y * y + z * z)))
-        gravity = math.sqrt(x * x + y * y + z * z)
-        # Static tilt is meaningful only when the specific-force vector is
-        # gravity-dominated. 800–1250 mg is a deliberately wide diagnostic
-        # band because this 0x74 clone is uncalibrated; it is not a spec limit.
-        in_band = 800.0 <= gravity <= 1250.0
-        valid = in_band and self.motion == "STABLE"
-        if not in_band:
-            reason = "Outside 1 g band; box is accelerating"
-        elif self.motion != "STABLE":
-            reason = "Motion detected; tilt is not gravity-referenced"
+            return None
+        return math.sqrt(x * x + y * y + z * z)
+
+    def accel_tilt(self) -> tuple[float, float] | None:
+        """Return (roll_rad, pitch_rad) relative to gravity, or None without data."""
+        x, y, z = self.accel_mg
+        if x == 0 and y == 0 and z == 0:
+            return None
+        roll = math.atan2(y, z)
+        pitch = math.atan2(-x, math.sqrt(y * y + z * z))
+        return roll, pitch
+
+    def is_static_reference(self) -> bool:
+        magnitude = self.accel_magnitude()
+        return (
+            self.motion == "STABLE"
+            and magnitude is not None
+            and STATIC_MIN_MG <= magnitude <= STATIC_MAX_MG
+        )
+
+    def calibrate_gyro(self) -> None:
+        """Restart stationary zero-rate calibration; relative yaw resets to zero."""
+        self.gyro_cal_ready = False
+        self.gyro_cal_samples.clear()
+        self.gyro_bias_raw = None
+        self.gyro_cal_count = 0
+        self.last_gyro_up_ms = None
+        self.last_gyro_host_s = None
+        self.quat = [1.0, 0.0, 0.0, 0.0]
+        self.attitude_source = "AWAITING_GYRO_CALIBRATION"
+
+    def _finish_gyro_calibration(self, up_ms: int | None) -> None:
+        samples = self.gyro_cal_samples
+        count = len(samples)
+        bias: list[float] = []
+        for axis in range(3):
+            values = sorted(sample[axis] for sample in samples)
+            middle = count // 2
+            if count % 2:
+                bias.append(float(values[middle]))
+            else:
+                bias.append(0.5 * (values[middle - 1] + values[middle]))
+        self.gyro_bias_raw = bias
+        self.gyro_cal_ready = True
+        self.gyro_cal_count = count
+        self.gyro_cal_samples = []
+        tilt = self.accel_tilt()
+        if tilt is not None:
+            self.quat = _quat_from_euler(tilt[0], tilt[1], 0.0)
+        self.last_gyro_up_ms = up_ms
+        self.last_gyro_host_s = time.monotonic()
+        self.attitude_source = "GYRO_ZEROED_AT_CALIBRATION"
+
+    def _update_gyro(self, raw: list[int], up_ms: int | None) -> None:
+        self.gyro_raw = list(raw)
+        self.gyro_ok = True
+
+        if not self.gyro_cal_ready:
+            if not self.is_static_reference():
+                self.gyro_cal_samples.clear()
+                return
+            self.gyro_cal_samples.append(list(raw))
+            # Require a quiet gyro window even if smooth horizontal turning keeps
+            # the accelerometer-delta MOTION_CLASS at STABLE.
+            spread = max(
+                max(sample[axis] for sample in self.gyro_cal_samples)
+                - min(sample[axis] for sample in self.gyro_cal_samples)
+                for axis in range(3)
+            )
+            if spread > GYRO_CAL_MAX_SPREAD_RAW:
+                self.gyro_cal_samples.clear()
+                return
+            if len(self.gyro_cal_samples) >= GYRO_CAL_SAMPLES:
+                self._finish_gyro_calibration(up_ms)
+            return
+
+        now_host = time.monotonic()
+        if up_ms is not None:
+            if self.last_gyro_up_ms is None:
+                dt_s = 0.0
+            else:
+                dt_s = (up_ms - self.last_gyro_up_ms) / 1000.0
+                if dt_s <= 0.0 or dt_s > GYRO_MAX_STEP_S:
+                    dt_s = 0.0
+            self.last_gyro_up_ms = up_ms
+            self.last_gyro_host_s = now_host
         else:
-            reason = "Uncalibrated static tilt; yaw unavailable"
-        return {"roll_deg": roll, "pitch_deg": pitch, "yaw": None,
-                "gravity_mg": gravity, "valid": valid, "reason": reason}
+            if self.last_gyro_host_s is None:
+                dt_s = 0.0
+            else:
+                dt_s = now_host - self.last_gyro_host_s
+                if dt_s <= 0.0 or dt_s > GYRO_MAX_STEP_S:
+                    dt_s = 0.0
+            self.last_gyro_host_s = now_host
+
+        bias = self.gyro_bias_raw or [0.0, 0.0, 0.0]
+        omega_dps = [(raw[i] - bias[i]) / GYRO_LSB_PER_DPS for i in range(3)]
+        if dt_s > 0.0:
+            self.quat = _quat_integrate(self.quat, omega_dps, dt_s)
+
+        if self.is_static_reference():
+            tilt = self.accel_tilt()
+            if tilt is not None:
+                _, _, yaw = _quat_to_euler(self.quat)
+                self.quat = _quat_from_euler(tilt[0], tilt[1], yaw)
+                self.attitude_source = "ACCEL_STATIC_TILT_GYRO_RELATIVE_YAW"
+        else:
+            self.attitude_source = "GYRO_PROPAGATED"
+
+    def orientation(self) -> dict[str, Any]:
+        """Fuse gravity tilt with relative gyro yaw.
+
+        roll  = atan2(y, z)                      [gravity static gate]
+        pitch = atan2(-x, sqrt(y*y + z*z))        [gravity static gate]
+        yaw   = quaternion yaw zeroed at calibration [gyro; relative, drifting]
+
+        Inputs are mg for gravity and raw gyro ticks for integration. Angles are
+        uncalibrated and the fitted WHO_AM_I=0x74 module's gyro scale (131 LSB per
+        deg/s) is an MPU-6050 register-map assumption, not a measured identity.
+        """
+        gravity = self.accel_magnitude()
+        tilt = self.accel_tilt()
+        static_valid = self.is_static_reference()
+
+        gyro_ready = self.gyro_cal_ready and self.gyro_ok
+        if self.gyro_cal_ready:
+            q_roll, q_pitch, q_yaw = _quat_to_euler(self.quat)
+        else:
+            q_roll = q_pitch = q_yaw = 0.0
+
+        if gyro_ready:
+            if static_valid and tilt is not None:
+                roll, pitch = tilt
+                source = "ACCEL_STATIC_TILT_GYRO_RELATIVE_YAW"
+            else:
+                roll, pitch = q_roll, q_pitch
+                source = "GYRO_PROPAGATED"
+            yaw: float | None = math.degrees(q_yaw)
+            yaw_valid = True
+        else:
+            if tilt is not None:
+                roll, pitch = tilt
+            else:
+                roll = pitch = None
+            yaw = None
+            yaw_valid = False
+            source = "ACCEL_ONLY" if static_valid else "UNAVAILABLE"
+
+        if self.gyro_cal_ready and not self.gyro_ok:
+            gyro_status = "READ_FAILED"
+            reason = "Gyro sample failed; relative yaw is held unavailable."
+        elif gyro_ready and static_valid:
+            gyro_status = "READY_RELATIVE_YAW"
+            reason = ("Static tilt is gravity-referenced; yaw is gyro-relative to "
+                      "the calibration zero (not compass heading).")
+        elif gyro_ready:
+            gyro_status = "READY_RELATIVE_YAW"
+            if gravity is not None and not (STATIC_MIN_MG <= gravity <= STATIC_MAX_MG):
+                reason = ("Outside 1 g band: attitude is gyro-propagated; relative yaw "
+                          "is not compass heading.")
+            else:
+                reason = ("Motion detected: attitude is gyro-propagated; relative yaw "
+                          "is not gravity-verified and not compass heading.")
+        elif self.gyro_ok:
+            gyro_status = "CALIBRATING"
+            reason = (f"Hold box still and level: zeroing gyro "
+                      f"{len(self.gyro_cal_samples)}/{GYRO_CAL_SAMPLES}.")
+        else:
+            gyro_status = "NO_DATA"
+            reason = ("No gyro samples yet; static tilt may work but relative yaw "
+                      "is unavailable until calibration.")
+            if static_valid:
+                reason = ("Static tilt valid; gyro yaw unavailable until calibration.")
+
+        return {
+            "roll_deg": math.degrees(roll) if roll is not None else None,
+            "pitch_deg": math.degrees(pitch) if pitch is not None else None,
+            "yaw": yaw,
+            "gravity_mg": gravity,
+            "valid": static_valid,
+            "tilt_valid": static_valid,
+            "attitude_valid": gyro_ready,
+            "yaw_valid": yaw_valid,
+            "yaw_reference": "RELATIVE_TO_GYRO_CALIBRATION_NOT_COMPASS",
+            "gyro_status": gyro_status,
+            "gyro_cal_samples": (self.gyro_cal_count if self.gyro_cal_ready
+                                 else len(self.gyro_cal_samples)),
+            "gyro_cal_needed": GYRO_CAL_SAMPLES,
+            "gyro_bias_raw": self.gyro_bias_raw,
+            "attitude_source": source,
+            "reason": reason,
+        }
 
     def switch_state(self) -> str:
         mask = self.switch_mask
@@ -123,6 +381,8 @@ class SensorState:
             "mpu_ok": self.mpu_ok,
             "mpu_identity": self.mpu_identity,
             "accel_mg": self.accel_mg,
+            "gyro_raw": self.gyro_raw,
+            "gyro_ok": self.gyro_ok,
             "delta_mg": self.delta_mg,
             "motion": self.motion,
             "rtc_ok": self.rtc_ok,
@@ -160,6 +420,10 @@ class Dashboard:
         with self.lock:
             mutate(self.state)
 
+    def calibrate_gyro(self) -> None:
+        with self.lock:
+            self.state.calibrate_gyro()
+
     def parse_line(self, line: str) -> None:
         line = line.strip()
         if not line:
@@ -195,12 +459,23 @@ class Dashboard:
                     s.mpu_identity = m.group(1)
             # MPU_FIRST_MG is only the boot reference for delta calculations;
             # it must never be used as a live orientation sample.
-            for prefix in ("ACCEL_MG=", "MPU_ACCEL_MG="):
-                if line.startswith(prefix):
-                    values = line.split("=", 1)[1].split(",")
-                    if len(values) == 3:
-                        s.accel_mg = [int(float(v)) for v in values]
-                        s.last_accel_update = time.time()
+            if line.startswith("ACCEL_MG=") or line.startswith("MPU_ACCEL_MG="):
+                m = re.search(r"(?:MPU_)?ACCEL_MG=(-?\d+),(-?\d+),(-?\d+)", line)
+                if m:
+                    s.accel_mg = [int(m.group(1)), int(m.group(2)), int(m.group(3))]
+                    up = re.search(r"\bUP_MS=(\d+)", line)
+                    s.accel_up_ms = int(up.group(1)) if up else None
+                    s.last_accel_update = time.time()
+            if line.startswith("MPU_GYRO_RAW="):
+                m = re.search(r"MPU_GYRO_RAW=(-?\d+),(-?\d+),(-?\d+)", line)
+                if m:
+                    raw = [int(m.group(1)), int(m.group(2)), int(m.group(3))]
+                    up = re.search(r"\bUP_MS=(\d+)", line)
+                    s._update_gyro(raw, int(up.group(1)) if up else None)
+            elif line.startswith("MPU_GYRO_STATUS=") and "READ_FAILED" in line:
+                s.gyro_ok = False
+                if s.gyro_cal_ready:
+                    s.attitude_source = "GYRO_READ_FAILED"
             if line.startswith("LDR_MV="):
                 m = re.search(r"LDR_MV=(\d+).*?SPAN=(\d+)(?:\s+LIGHT=(\S+))?", line)
                 if m:
@@ -285,23 +560,32 @@ class Dashboard:
                 time.sleep(2.0)
 
     def demo_loop(self) -> None:
-        t0 = time.time()
+        t0 = time.monotonic()
+        # Synthetic static bias; the host calibration should remove it and set yaw=0.
+        bias = [-433, 120, 155]
         while True:
-            elapsed = time.time() - t0
+            elapsed = time.monotonic() - t0
+            up_ms = int(elapsed * 1000.0)
             roll = math.radians(25.0 * math.sin(elapsed * 0.35))
             pitch = math.radians(35.0 * math.cos(elapsed * 0.35))
             x = round(-1000 * math.sin(pitch))
             y = round(1000 * math.cos(pitch) * math.sin(roll))
             z = round(1000 * math.cos(pitch) * math.cos(roll))
-            line = (f"MPU_ACCEL_MG={x},{y},{z}")
             self.update(lambda s: setattr(s, "connected", True))
-            self.parse_line(line)
             self.update(lambda s: setattr(s, "motion", "STABLE"))
             self.update(lambda s: setattr(s, "mpu_ok", True))
             self.update(lambda s: setattr(s, "rtc_ok", True))
             self.update(lambda s: setattr(s, "rtc_valid", True))
             self.update(lambda s: setattr(s, "reed", "CLOSED"))
             self.update(lambda s: setattr(s, "light", "DARK"))
+            self.parse_line(f"MPU_ACCEL_MG={x},{y},{z} UP_MS={up_ms}")
+            if self.state.gyro_cal_ready:
+                # After zeroing, command +12 deg/s about body Z (demo only).
+                gx, gy = bias[0], bias[1]
+                gz = round(bias[2] + 12.0 * GYRO_LSB_PER_DPS)
+            else:
+                gx, gy, gz = bias
+            self.parse_line(f"MPU_GYRO_RAW={gx},{gy},{gz} UP_MS={up_ms}")
             time.sleep(0.1)
 
 
@@ -318,6 +602,13 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/favicon.ico":
             self.send_response(204)
             self.end_headers()
+        else:
+            self.send_error(404)
+
+    def do_POST(self) -> None:  # noqa: N802
+        if self.path == "/api/calibrate":
+            self.dashboard.calibrate_gyro()
+            self.send_json(self.dashboard.snapshot())
         else:
             self.send_error(404)
 
@@ -365,7 +656,7 @@ def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", args.http), Handler)
     print(f"Dashboard: http://127.0.0.1:{args.http}")
     print(f"Source: {'DEMO (synthetic tilt)' if args.demo else args.port + ' serial stream'}")
-    print("Orientation is accelerometer-only roll/pitch; yaw is unavailable.")
+    print("Orientation: static gravity tilt plus gyro-relative yaw (not compass heading).")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

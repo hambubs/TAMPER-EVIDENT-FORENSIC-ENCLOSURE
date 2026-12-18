@@ -1,13 +1,24 @@
-"""Parser and orientation unit tests for interface/dashboard.py."""
+"""Parser, gyro calibration and orientation unit tests for interface/dashboard.py."""
 import math
 import unittest
 
-from dashboard import Dashboard
+from dashboard import Dashboard, GYRO_LSB_PER_DPS, GYRO_CAL_SAMPLES
 
 
 class DashboardTests(unittest.TestCase):
     def setUp(self):
         self.d = Dashboard("TEST")
+
+    def _static_gyro(self, bias, up_ms, accel="0,0,1000"):
+        self.d.parse_line(f"MPU_ACCEL_MG={accel} UP_MS={up_ms}")
+        self.d.parse_line(
+            f"MPU_GYRO_RAW={bias[0]},{bias[1]},{bias[2]} UP_MS={up_ms}")
+
+    def _calibrate(self, bias=(100, -200, 300), start_ms=1000):
+        self.d.update(lambda s: setattr(s, "motion", "STABLE"))
+        for i in range(GYRO_CAL_SAMPLES):
+            self._static_gyro(bias, start_ms + i * 100)
+        return start_ms + GYRO_CAL_SAMPLES * 100
 
     def test_parser_fuses_stage05a(self):
         self.d.parse_line("STAGE05_TWO_SWITCHES SW1=GPIO42 SW2=GPIO41")
@@ -102,6 +113,73 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(s["stage"], "STAGE03_CUMULATIVE")
         self.assertEqual(s["mpu_identity"], "0x74")
         self.assertTrue(s["rtc_ok"])
+
+    def test_gyro_zero_calibration_and_relative_yaw(self):
+        bias = (100, -200, 300)
+        next_ms = self._calibrate(bias)
+        o = self.d.snapshot()["orientation"]
+        self.assertTrue(o["attitude_valid"])
+        self.assertEqual(o["gyro_status"], "READY_RELATIVE_YAW")
+        self.assertEqual(o["gyro_bias_raw"], [100.0, -200.0, 300.0])
+        self.assertAlmostEqual(o["yaw"], 0.0)
+
+        # +10 deg/s about body Z for 10 x 100 ms steps = +10 degrees relative yaw.
+        for i in range(10):
+            self._static_gyro((bias[0], bias[1], bias[2] + round(10.0 * GYRO_LSB_PER_DPS)),
+                              next_ms + i * 100)
+        o = self.d.snapshot()["orientation"]
+        self.assertAlmostEqual(o["yaw"], 10.0, places=3)
+        self.assertTrue(o["yaw_valid"])
+        self.assertEqual(o["attitude_source"], "ACCEL_STATIC_TILT_GYRO_RELATIVE_YAW")
+
+        # Negative yaw direction works too.
+        for i in range(10, 20):
+            self._static_gyro((bias[0], bias[1], bias[2] - round(10.0 * GYRO_LSB_PER_DPS)),
+                              next_ms + i * 100)
+        o = self.d.snapshot()["orientation"]
+        self.assertAlmostEqual(o["yaw"], 0.0, places=3)
+
+    def test_three_axis_gyro_propagation_during_motion(self):
+        bias = (0, 0, 0)
+        next_ms = self._calibrate(bias)
+        self.d.update(lambda s: setattr(s, "motion", "HANDLED"))
+        # +10 deg/s about body X for 10 x 100 ms steps: roll +10 deg, no gravity gate.
+        for i in range(10):
+            self._static_gyro((round(10.0 * GYRO_LSB_PER_DPS), 0, 0), next_ms + i * 100)
+        o = self.d.snapshot()["orientation"]
+        self.assertAlmostEqual(o["roll_deg"], 10.0, places=2)
+        self.assertAlmostEqual(o["pitch_deg"], 0.0, places=2)
+        self.assertAlmostEqual(o["yaw"], 0.0, places=2)
+        self.assertTrue(o["attitude_valid"])
+        self.assertEqual(o["attitude_source"], "GYRO_PROPAGATED")
+        self.assertFalse(o["valid"])  # static gravity-tilt gate is separate
+
+    def test_calibration_rejects_motion_and_restarts(self):
+        self.d.update(lambda s: setattr(s, "motion", "STABLE"))
+        for i in range(10):
+            self._static_gyro((100, -200, 300), 1000 + i * 100)
+        self.assertEqual(self.d.snapshot()["orientation"]["gyro_cal_samples"], 10)
+        # A large sample-to-sample spread restarts calibration instead of baking in rotation.
+        self._static_gyro((100, -200, 900), 2000)
+        self.assertFalse(self.d.snapshot()["orientation"]["attitude_valid"])
+        self.assertEqual(self.d.snapshot()["orientation"]["gyro_cal_samples"], 0)
+        # Out-of-band acceleration does not collect calibration samples.
+        self._static_gyro((100, -200, 300), 2100, accel="0,0,2000")
+        self.assertEqual(self.d.snapshot()["orientation"]["gyro_cal_samples"], 0)
+
+        self.d.calibrate_gyro()
+        self.assertFalse(self.d.snapshot()["orientation"]["attitude_valid"])
+        self.assertIsNone(self.d.snapshot()["orientation"]["gyro_bias_raw"])
+
+    def test_large_serial_gap_is_not_integrated(self):
+        bias = (0, 0, 0)
+        next_ms = self._calibrate(bias)
+        # First calibrated sample with a >0.5 s gap must be skipped, not treated as a big dt.
+        self._static_gyro((0, 0, round(50.0 * GYRO_LSB_PER_DPS)), next_ms + 5000)
+        self.assertAlmostEqual(self.d.snapshot()["orientation"]["yaw"], 0.0, places=3)
+        # Then normal 100 ms samples integrate again.
+        self._static_gyro((0, 0, round(10.0 * GYRO_LSB_PER_DPS)), next_ms + 5100)
+        self.assertAlmostEqual(self.d.snapshot()["orientation"]["yaw"], 1.0, places=3)
 
 
 if __name__ == "__main__":

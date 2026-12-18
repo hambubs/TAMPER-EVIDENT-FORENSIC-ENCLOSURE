@@ -49,6 +49,8 @@ constexpr uint8_t MPU_REG_SMPLRT_DIV = 0x19;
 constexpr uint8_t MPU_REG_CONFIG = 0x1A;
 constexpr uint8_t MPU_REG_ACCEL_CONFIG = 0x1C;
 constexpr uint8_t MPU_REG_ACCEL_XOUT_H = 0x3B;
+constexpr uint8_t MPU_REG_GYRO_CONFIG = 0x1B;
+constexpr uint8_t MPU_REG_GYRO_XOUT_H = 0x43;
 constexpr uint8_t MPU_REG_PWR_MGMT_1 = 0x6B;
 constexpr uint8_t MPU_REG_WHO_AM_I = 0x75;
 constexpr uint8_t MPU_WHO_AM_I_VALUE = 0x68;
@@ -57,7 +59,9 @@ constexpr uint8_t MPU_WHO_AM_I_VALUE = 0x68;
 // clone candidate and is logged as unverified; every other unexpected ID faults.
 constexpr uint8_t MPU_MEASURED_CLONE_ID = 0x74;
 constexpr float MPU_LSB_PER_G = 16384.0f;
+constexpr uint8_t MPU_GYRO_FS_250 = 0x00;
 constexpr uint32_t MPU_POLL_MS = 50;
+constexpr uint32_t MPU_LIVE_PRINT_MS = 100;  // same 10 Hz dashboard cadence as diagnostics
 // PROVISIONAL motion detector. The older ADXL345 threshold was not measured on
 // this enclosure either; set these from a handled/knocked/dropped bench series.
 constexpr int MPU_DELTA_ON_MG = 120;
@@ -141,6 +145,8 @@ int8_t ldrLightDirection = 0;
 bool mpuHealthy = false;
 long accelMg[3] = {0, 0, 0};
 long prevAccelMg[3] = {0, 0, 0};
+int16_t gyroRaw[3] = {0, 0, 0};
+bool gyroHealthy = false;
 int mpuDeltaMg = 0;
 bool motionActive = false;
 uint8_t motionCandidateCount = 0;
@@ -150,6 +156,7 @@ uint32_t lastLidPoll = 0;
 uint32_t lastEvidencePoll = 0;
 uint32_t lastLdrPoll = 0;
 uint32_t lastAccelPoll = 0;
+uint32_t lastMpuLivePrint = 0;
 
 void onMotion();
 void onLightChanged(bool breach);
@@ -478,6 +485,10 @@ bool setupMpu() {
   i2cWrite(MPU_ADDR, MPU_REG_CONFIG, 0x03);        // DLPF 42 Hz
   i2cWrite(MPU_ADDR, MPU_REG_SMPLRT_DIV, 0x09);    // 1 kHz / (1+9) = 100 Hz
   i2cWrite(MPU_ADDR, MPU_REG_ACCEL_CONFIG, 0x00);  // +/-2 g, 16384 LSB/g
+  // Same register-map assumption as the diagnostics: FS_SEL=0 -> +/-250 dps.
+  // Raw ticks are streamed; the 131 LSB/(deg/s) scale stays host-side/UNVERIFIED.
+  i2cWrite(MPU_ADDR, MPU_REG_GYRO_CONFIG, MPU_GYRO_FS_250);
+  Serial.println("MPU_GYRO_CONFIG=FS_250DPS_ASSUMED_131LSB_PER_DPS_ID_UNVERIFIED");
   delay(10);
   mpuHealthy = true;
   return true;
@@ -495,7 +506,16 @@ bool readMpuAccel(long out[3]) {
   return true;
 }
 
-void pollMpu() {
+bool readMpuGyroRaw(int16_t out[3]) {
+  uint8_t raw[6];
+  if (!i2cRead(MPU_ADDR, MPU_REG_GYRO_XOUT_H, raw, 6)) return false;
+  out[0] = (int16_t)((raw[0] << 8) | raw[1]);
+  out[1] = (int16_t)((raw[2] << 8) | raw[3]);
+  out[2] = (int16_t)((raw[4] << 8) | raw[5]);
+  return true;
+}
+
+void pollMpu(uint32_t nowMs) {
   long sample[3];
   if (!readMpuAccel(sample)) {
     if (mpuHealthy) {
@@ -507,6 +527,20 @@ void pollMpu() {
   accelMg[0] = sample[0];
   accelMg[1] = sample[1];
   accelMg[2] = sample[2];
+  gyroHealthy = readMpuGyroRaw(gyroRaw);
+
+  if (nowMs - lastMpuLivePrint >= MPU_LIVE_PRINT_MS) {
+    lastMpuLivePrint = nowMs;
+    Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld UP_MS=%lu\n",
+                  sample[0], sample[1], sample[2], (unsigned long)nowMs);
+    if (gyroHealthy) {
+      Serial.printf("MPU_GYRO_RAW=%d,%d,%d UP_MS=%lu\n",
+                    gyroRaw[0], gyroRaw[1], gyroRaw[2], (unsigned long)nowMs);
+    } else {
+      Serial.printf("MPU_GYRO_STATUS=READ_FAILED UP_MS=%lu\n",
+                    (unsigned long)nowMs);
+    }
+  }
 
   long dx = sample[0] - prevAccelMg[0];
   long dy = sample[1] - prevAccelMg[1];
@@ -775,7 +809,7 @@ void pollSensors() {
 
   if (nowMs - lastAccelPoll >= MPU_POLL_MS) {
     lastAccelPoll = nowMs;
-    pollMpu();
+    pollMpu(nowMs);
   }
 }
 
