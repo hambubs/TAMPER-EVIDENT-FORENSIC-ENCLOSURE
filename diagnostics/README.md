@@ -27,7 +27,7 @@ connected when moving to the next stage, but do not change wiring while powered.
 | 3 | Keep MPU + RTC; add LDR: `VCC=3V3 GND AO=6`; `DO` open | `MPU_BUS_FOUND=0x69`, `RTC_BUS_FOUND=0x68`, `LDR_MV` changes and span exceeds 200 mV when covered/uncovered |
 | 4 | Keep MPU + RTC + LDR; add reed: one lead GPIO5, other GND | Magnet present gives `REED=CLOSED`; removed gives `REED=OPEN`; both seen while RTC/MPU/LDR continue |
 | 5 | Keep MPU + RTC + LDR + reed; add independent corners `GPIO42/41/40/39` | Each corner changes its own bit; `1111` only when all four pressed; partial masks are faults |
-| 5a | Partial two-switch test on `GPIO42/41` | SW1 and SW2 each change independently before adding remaining corners |
+| 5a | Partial two-switch test on `GPIO42/41` | SW1 and SW2 each change independently, and **SW1+SW2 together must produce `0011`** |
 | 6 | Keep MPU + RTC + LDR + reed + switches; add keypad rows `14 15 16 17`, columns `2 18 21`, C4 open | Every key produces one `KEY_DOWN` and `KEY_UP` while custody status continues |
 | 7 | Keep all prior sensors/keypad; add green GPIO4 and red GPIO47, each through a measured **330 Ω series resistor** | `G`, `R`, `B`, `O`, `A` commands control the correct LED while custody status continues |
 | 8 | Keep all prior parts; add microSD `CS=10 MOSI=11 SCK=12 MISO=13 GND`, VCC chosen by module type | `SD_STATUS=WRITE_READ_OK`, matching last record, and cumulative custody status continues |

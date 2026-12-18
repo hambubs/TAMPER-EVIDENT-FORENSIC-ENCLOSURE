@@ -113,6 +113,9 @@ All NC terminals unconnected
 
 - [ ] Start with only SW1 and SW2 and run `python upload_stage.py 5a --port COM6`.
 - [ ] Verify each pressed corner changes its own bit from 0 to 1 without altering the other.
+- [ ] Press SW1 and SW2 together; the mask must become `0011`.
+- [ ] Verify a captured run with:
+  `python diagnostics/verify_switch_records.py --mode two --file <capture.log> --strict`
 - [ ] Fit SW3 and SW4, then verify `1111` only when all four are pressed.
 - [ ] Any `0001–0111` mask is partial support, not a clean evidence-present state.
 - [ ] Reed and LDR readings continue while the switch mask is tested.
