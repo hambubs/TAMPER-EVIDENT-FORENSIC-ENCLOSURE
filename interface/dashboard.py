@@ -15,7 +15,7 @@ Usage:
     python interface/dashboard.py --port COM6
     python interface/dashboard.py --demo --http 8765
 
-Dependencies: Python 3.10+ and pyserial (already used by serial_diag.py).
+Dependencies: Python 3.10+ and pyserial.
 """
 from __future__ import annotations
 

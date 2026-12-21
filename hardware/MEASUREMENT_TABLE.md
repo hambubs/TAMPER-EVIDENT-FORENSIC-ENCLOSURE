@@ -1,9 +1,7 @@
-# Measurement table — evidence box v2
+# Measurement table — proposed evidence box
 
-One caliper reading per row, in millimetres unless stated. Do not estimate or copy catalogue
-values. A blank means **UNVERIFIED** and must not be turned into a PASS. The v2 box has no snap or
-press fits, so there is no fit coupon: the printed-part rows in section D are checked on the
-printed parts themselves. Every "model" value below is a constant in `hardware/evidence_box.scad`.
+This table applies to a future physical coupon/full print. No public CAD or STL is included,
+so every model value is a proposal only.
 
 Session: date __________  filament __________  nozzle ______ mm  layer ______ mm
 Bed ______ °C  hot-end ______ °C
@@ -97,9 +95,8 @@ cannot certify ABS creep, light-tightness or the reed/magnet gap.
 
 ## E. Shrinkage and mass
 
-Sliced masses are from `hardware/enclosure_abs_slice_results.json` (Orca, `abs_functional` +
-`wol3d ABS`, 1.04 g/cm³). Record the weighed value; the target is 100 g or less **on paper**
-until row 60 is weighed.
+Sliced masses were estimated earlier and are retained only as project history. This public repo
+does not publish G-code or STL artifacts; row 59 is therefore not a measured result.
 
 | # | Item | Sliced (g) | Weighed (g) | Note |
 |---:|---|---:|---:|---|

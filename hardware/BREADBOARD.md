@@ -1,8 +1,7 @@
 # Breadboard construction — 26MSDFR022
 
-`FOLLOW_THIS_WIRING.md` is the authoritative jumper list and `breadboard_netlist.csv` is the
-machine-checked netlist (67 rows, validated by `breadboard_checks.py` against the firmware's own
-pin constants). This file covers **placement, identification and inspection** — the things a
+`FOLLOW_THIS_WIRING.md` is the authoritative jumper list and `breadboard_netlist.csv` records the
+historical 67-row pin netlist. This file covers **placement, identification and inspection** —
 netlist cannot express.
 
 > This revision has **no ADXL345, no EOLR resistor network, no internal power bank and no
@@ -110,8 +109,7 @@ channel is known good before the LED is even fitted.
 
 The box has **no printed module cradles**: the electronics bay is a flat floor (z = 1.2 mm) with
 **16.0 mm clear height** to the switch platform underside. Stick the modules down on thin foam tape
-or plastic standoffs. The floor plan in `evidence_box.scad` (`floor_plan` view) is only a
-suggestion:
+or plastic standoffs. The following floor plan is a historical layout suggestion only:
 
 | Module | Suggested floor footprint (x, y mm) | Notes |
 |---|---|---|

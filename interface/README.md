@@ -13,7 +13,7 @@ python interface/dashboard.py --port COM6
 ```
 
 Open **http://127.0.0.1:8765** in a browser. The only third-party dependency is `pyserial`, already
-used by `hardware/serial_diag.py`.
+used by the serial interface.
 
 If no board is available:
 
@@ -98,9 +98,8 @@ uncalibrated, bias-affected acceleration signal, which drifts without bound and 
 evidence.
 
 Serial output is diagnostic and is not covered by the SHA-256/HMAC custody chain; only
-`custody.csv`, verified by `verify/verify.py`, is evidence of record. For point-by-point capture,
-use `diagnostics/stage09_motion_trace` plus `diagnostics/motion_trace.py` (raw samples only, no
-integration).
+`custody.csv`, verified by `verify/verify.py`, is evidence of record. For point-by-point capture, Raw Stage 09 samples are firmware trace records; this repository
+does not include the removed staged diagnostic scripts.
 
 ## Scientific limitations
 
@@ -128,10 +127,10 @@ data or logs. No HMAC keys, PINs or secrets are sent to the browser. It is not a
 
 ## Tests
 
-```powershell
-python interface/test_dashboard.py
-```
+Unit-test files have been omitted from this public repository. The dashboard is a live diagnostic
+view and should be treated as UNVERIFIED until tested against real serial data.
 
-Eleven tests cover stage parsing (including four-corner masks), axis signs, scale invariance,
-live-vs-boot samples, motion/magnitude gating, gyro zero-rate calibration, relative-yaw direction
-and sign, three-axis gyro propagation, calibration motion rejection, and serial-gap handling.
+Eleven historical dashboard test cases covered stage parsing (including four-corner masks), axis
+signs, scale invariance, live-vs-boot samples, motion/magnitude gating, gyro zero-rate calibration,
+relative-yaw direction and sign, three-axis gyro propagation, calibration motion rejection, and
+serial-gap handling.

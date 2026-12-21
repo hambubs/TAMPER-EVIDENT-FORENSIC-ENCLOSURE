@@ -1,33 +1,24 @@
 # Printing the enclosure in ABS — 26MSDFR022
 
-Five parts, no supports, no press fits. Everything below comes from the live Orca presets
-(`abs_functional` process, `wol3d ABS` filament) as they exist on this machine — not from a
-catalogue. Anything not measured is marked UNVERIFIED.
+This public repository contains the enclosure report and PNG views, not CAD or STL files.
+The values below are historical design/slicing estimates; they are not approved for printing
+until the real switches, keypad, modules and printer are measured and a hinge/coupon is tested.
 
-## 1. What to print
+## 1. Historical planned parts
 
-| Part | Orca mass (g) | Time | Print orientation in the STL |
+| Planned part | Sliced estimate (g) | Estimated time | Intended orientation |
 |---|---:|---|---|
-| `hardware/enclosure_stl/base.stl` | 54.380 | 3 h 07 m | open side up |
-| `hardware/enclosure_stl/lid_print.stl` | 22.120 | 1 h 24 m | top face down, bosses up |
-| `hardware/enclosure_stl/switch_platform_print.stl` | 10.150 | 1 h 01 m | as modelled, pegs up |
-| `hardware/enclosure_stl/evidence_platform_print.stl` | 10.210 | 1 h 01 m | underside up, tubes up |
-| `hardware/enclosure_stl/reed_holder_print.stl` | 0.960 | 7 m | as modelled, channel open up |
+| base | 54.380 | 3 h 07 m | open side up |
+| lid | 22.120 | 1 h 24 m | top face down, bosses up |
+| switch platform | 10.150 | 1 h 01 m | pegs up |
+| evidence platform | 10.210 | 1 h 01 m | underside up, tubes up |
+| reed holder | 0.960 | 7 m | channel open up |
 | **total** | **97.820** | ≈ 6 h 41 m | |
 
-Both `*_print` STLs are already rotated so their bosses and tubes grow upward: nothing needs
-support, and the print orientation is not a free choice. The live preset uses a **15 mm outer
-brim** and a 2-loop skirt; they add 8.22 g to the total and are peeled off after printing. Without
-them the five parts are 89.59 g (see `MEASUREMENT_TABLE.md` rows 54–61). The 100 g target is met
-as sliced, with 2.18 g of margin.
+The earlier Orca estimate used 15 mm outer brim and 2-loop skirt. The estimate is retained as
+project history; the repository does not include the G-code or STL source for re-slicing.
 
-Slice the mass yourself before printing:
-
-```powershell
-python hardware/slice_evidence_box.py --tag abs
-```
-
-## 2. Process settings (from the live preset dump)
+## 2. Historical process settings
 
 | Setting | Value |
 |---|---|
@@ -40,29 +31,21 @@ python hardware/slice_evidence_box.py --tag abs
 | Top / bottom shells | 5 / 4 layers |
 | Support | off |
 | Skirt / brim | 2 loops / 15 mm outer-only |
-| Bed type named in the preset | Cool Plate |
 
-The bed-type name in the preset says *Cool Plate* at 110 °C. That combination has not been
-verified against the fitted bed surface on this printer — **UNVERIFIED**. If ABS is not sticking
-or the part corners lift, check the bed type and adhesion before changing the model.
+These values came from a live printer preset and are UNVERIFIED for another printer or filament
+batch. Do not reuse them as a build instruction without measuring the actual bed, nozzle, filament
+and shrinkage.
 
-## 3. Practical notes
+## 3. Part-first build plan
 
-- **ABS and this printer:** the parts are large flat plates with 1.2 mm walls. Corner lift is the
-  usual failure; the 15 mm brim is there for that. Print the base first (it is the largest and
-  most time-consuming part) before committing to the others.
-- **Small part:** `reed_holder_print` is 0.55 g of material with a 9.9 × 20 mm footprint. Print it
-  on the same plate as the switch platform if adhesion is marginal; the slicer will keep the
-  skirt apart.
-- **No shrinkage correction is modelled.** The fit clearances (0.3 mm lip, 0.3 mm per side in the
-  cups, 0.7 mm radial on the guide pegs) absorb ordinary ABS shrinkage, but the real number is a
-  measurement, not an assumption — record it in `MEASUREMENT_TABLE.md` row 53.
-- **Nozzle size matters:** the modelled 1.2 mm walls are two 0.6 mm extrusions. A 0.4 mm nozzle
-  with the same preset changes every clearance and must be re-sliced and re-checked; do not
-  re-use the masses in this file.
+- First print a coupon of the hinge, screw boss or lid interface — not the full box.
+- The hinge coupon should test pin clearance, axial play and repeated-cycle strength.
+- Measure the real switch body, lever, terminal pitch and operating travel before sizing cups.
+- Measure the real keypad/ribbon and module heights before fixing box bay height.
+- Print the base only after those measurements.
+- Add the lid, plate and reed holder only after the base and measured assemblies fit.
 
-## 4. What this file does not prove
+## 4. What this document does not prove
 
-Sliced mass is not weighed mass, and a slicer cannot certify fit, strength or creep. The
-checks in `hardware/evidence_box_checks.py` prove derived geometry and mesh integrity only.
-See `hardware/EVIDENCE_BOX.md` §9 for the full list of what remains UNVERIFIED.
+Sliced mass is not weighed mass. A slicer cannot certify fit, strength, creep or light-tightness.
+Physical print, screw retention, hinge life and reed/magnet gap remain UNVERIFIED.
