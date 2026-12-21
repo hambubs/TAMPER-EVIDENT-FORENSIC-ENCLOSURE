@@ -41,7 +41,7 @@ onboard RGB LED, and an unverified buzzer driver is not worth a board respin.
 ## 3. Recovery state — read before connecting anything
 
 After the ADXL345/LED failure the bare board was verified alone: ESP32-S3 rev v0.2, 8 MB PSRAM,
-16 MB flash, MAC `44:bd:8d:69:cf:f0`, stable heartbeat, `SCAN` → `FOUND=0` with nothing attached,
+16 MB flash, MAC `<REDACTED>`, stable heartbeat, `SCAN` → `FOUND=0` with nothing attached,
 and GPIO4 HIGH measured **3.37 V**.
 
 **Keep the external 5 V module, rail link, MPU6050, LEDs/resistors, reed and SD VCC disconnected
