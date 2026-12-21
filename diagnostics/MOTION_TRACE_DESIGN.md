@@ -6,10 +6,10 @@ Capture point-by-point acceleration samples for forensic annotation. This is not
 
 ## Existing local code examined
 
-Reusable concept found in the drone project:
+Reusable concept found in another local project (a drone simulation; the file is not part of
+this repository):
 
-- `C:\Users\sahil rai\CrackTheUncrackable\dronework\cracktheuncrackable\simulation\gps_denied_navigation.py`
-  - `VisualInertialOdometry` implements IMU dead-reckoning at lines 132–245 of that file.
+- `gps_denied_navigation.py`, function `VisualInertialOdometry` (lines 132–245 of that file).
   - It integrates `accel_xy`, blends a correction from optical flow, and tracks
     `position_confidence`.
   - That estimator depends on a second independent velocity reference: optical flow and/or GPS.

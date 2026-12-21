@@ -6,15 +6,17 @@ exist in that bundle. This copies the live bundle, then adds three DFIS presets.
 """
 from pathlib import Path
 import json
+import os
 import shutil
+import tempfile
 
-ROAMING = Path(r"C:\Users\sahil rai\AppData\Roaming\OrcaSlicer")
-DATADIR = Path(r"C:\Users\sahil rai\AppData\Local\Temp\opencode\dfis_orca_bundle")
+# Machine-specific locations, overridable by environment variable so the script
+# works on any Windows account (Orca's roaming preset store and a scratch dir).
+ROAMING = Path(os.environ.get("ORCA_ROAMING",
+                              Path.home() / "AppData" / "Roaming" / "OrcaSlicer"))
+DATADIR = Path(os.environ.get("ORCA_DATADIR",
+                              Path(tempfile.gettempdir()) / "dfis_orca_bundle"))
 USER_SRC = ROAMING / "user" / "default"
-
-BASELINE_GCODE = Path(
-    r"C:\Users\sahil rai\AppData\Local\Temp\opencode\orca_slice_probe_datadir\plate_1.gcode"
-)
 
 LIGHTWEIGHT = {
     "wall_loops": "2",
