@@ -139,8 +139,9 @@ manufactured false evidence.
 
 `python hardware/enclosure_fit_matrix.py` re-evaluates every PCB cradle call site from the SCAD,
 checks cradle/tower interference, slots and measured/assumed envelopes, the keypad-ribbon corridor,
-module service access, and conservative DfAM facts. Current result: **35 CAD_PASS relationships,
-22 UNVERIFIED items, 3 NEEDS_INFO printability items, and 0 hard CAD contradictions**. These counts
+module service access, and conservative DfAM facts. Current result: **37 CAD_PASS relationships,
+24 UNVERIFIED items, 4 NEEDS_INFO printability items, and 0 hard CAD contradictions** (the last
+five rows cover the optional loose wiring deck, which is not part of the enclosure). These counts
 describe the model only; they are not physical-fit certification. In particular, the keypad
 aperture has 0.00 mm nominal side clearance, the LED and USB fits rely on unmeasured parts, the SD
 card face is unknown, and no dedicated USB/wire strain-relief geometry is modelled.

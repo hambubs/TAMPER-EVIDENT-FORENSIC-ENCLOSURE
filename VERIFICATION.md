@@ -72,8 +72,9 @@ are **seating-contact artifacts, not fit passes**. Fit is established only by a 
 ### Fit and wiring audit
 
 Command: `python hardware/enclosure_fit_matrix.py`
-Result: **0 hard CAD contradictions**, but only **35 CAD_PASS relationships**; **22 items remain
-UNVERIFIED** and **3 printability items NEEDS_INFO**. The audit deliberately does not print a
+Result: **0 hard CAD contradictions**, but only **37 CAD_PASS relationships**; **24 items remain
+UNVERIFIED** and **4 printability items NEEDS_INFO** (five of these rows cover the optional loose
+wiring deck, which is not part of the enclosure). The audit deliberately does not print a
 blanket “fit passed” claim. The principal unresolved items are the keypad body/button-field and
 wrong ribbon side, fitted SD/RTC/MPU envelopes and SD-card access, fitted ESP32/USB connector,
 LED and reed dimensions, LDR height and orientation, USB/wire strain relief, the 0.60 mm platform
