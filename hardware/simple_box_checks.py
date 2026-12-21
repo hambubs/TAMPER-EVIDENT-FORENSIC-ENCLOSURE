@@ -172,6 +172,14 @@ def main():
                 clip_inner_from_wall - val("clip_gusset_d"), ge, 0.25)
     gusset_bottom = val("base_h") - val("clip_gusset_h")
     ok &= check("clip gusset clears catch rib", gusset_bottom - val("rib_top_z"), ge, 2.0)
+    rib_section_min = min(val("rib_projection") + val("rib_wall_overlap"),
+                           val("rib_top_projection") + val("rib_wall_overlap"))
+    # 0.80 mm authority: approved MemPalace dfam-check printability gate
+    # (earthtojake/text-to-cad, MIT), conservative FDM positive-feature minimum.
+    # The source says the limit has no measured counterpart, so this checks the
+    # CAD fact only; printed strength still requires the interface coupon.
+    ok &= check("catch rib minimum section", rib_section_min, ge, 0.80)
+    ok &= check("catch rib top projection", val("rib_top_projection"), ge, 0.0)
     beam_len = (val("base_h") + val("clip_root_overlap_z")
                 - val("hook_body_bottom_z"))
     ok &= check("clip beam length", beam_len, ge, 24.0)

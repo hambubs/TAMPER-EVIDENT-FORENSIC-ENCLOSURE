@@ -10,15 +10,16 @@ fit, strength or light-tightness, none of which has been tested on a printed par
 ## 1. Enclosure — verified by derivation and mesh inspection
 
 Command: `python hardware/simple_box_checks.py`
-Result: **ALL DERIVED COMPACT-BOX CHECKS PASSED** (54 derived checks, 12 collision checks).
+Result: **ALL DERIVED COMPACT-BOX CHECKS PASSED** (56 derived checks, 12 collision checks).
 
 | Quantity | Result | How it was obtained |
 |---|---:|---|
 | Base / overall / bezel-top height | 45 / 46.2 / 47.88 mm | SCAD parameters |
 | Evidence headroom above a 155 × 75 × 16 mm phone | 9.80 mm | `base_h − (platform_z + platform_t + evidence_z)` |
 | Lever tip below platform underside | 17.50 vs 17.80 mm limit | tower plate 5.5 + body 10 + lever 2 |
-| Switch body clearance in tower | 0.60 mm per axis | 24 × 9 mm tower − 2 × 1.2 mm wall − 21 × 6 mm body |
+| Switch body clearance in tower | 0.60 mm total (0.30 mm per side) | 24 × 9 mm tower − 2 × 1.2 mm wall − 21 × 6 mm body |
 | Clip hook engagement / axial play | 0.80 / 0.05 mm | rib 1.0 projection vs 1.1 ledge |
+| Catch-rib minimum section | 0.80 mm | solid rib hull sections; DfAM conservative feature minimum, strength unverified |
 | Clip root overlap / beam length | 0.60 mm body, 0.50 mm flange / 26.85 mm | `clip_root_overlap_z`, `clip_flange_overlap_y`, lid plate to hook |
 | Magnet face to reed glass | 1.20 mm | 40.80 − (36.60 + 3.00) |
 | Reed channel floor / open top | 0.60 mm / 0.00 mm | no printable 0.2 mm roof remains |
@@ -27,14 +28,14 @@ Result: **ALL DERIVED COMPACT-BOX CHECKS PASSED** (54 derived checks, 12 collisi
 | Cradle header-tail clearance | 2.40 mm | ledge 3.6 − floor 1.2 |
 | Cradle ledge underlap on board | 0.65 mm | 1.0 ledge − 0.35 clearance |
 | ESP32 centre offset in X | 0.00 mm | cradle centred on the USB inlet |
-| ESP32 rear board edge to wall | 1.51 mm | 84.8 − 83.29 |
+| ESP32 rear board edge to wall | 1.45 mm | 84.8 − 83.35 |
 | USB inlet centre vs receptacle centre | 0.00 mm | both derived from `cradle_ledge_z` |
 | USB inlet vs 8.25 mm plug shell | 2.75 mm total clearance | 11 − 8.25 |
-| Solid volume / conservative ABS bound | 84 589.58 mm³ / 87.97 g | mesh volume × 1.04 g/cm³ |
+| Solid volume / conservative ABS bound | 84 623.93 mm³ / 88.01 g | mesh volume × 1.04 g/cm³ |
 
 Mesh quality (all parts): **0 degenerate triangles, 0 non-manifold edges**, positive volume, inside
-the 205 × 220 mm bed. Base: 47 115.23 mm³, 3 512 triangles. Lid/lid_print: 16 807.05 mm³,
-1 220 triangles, 1 connected body.
+the 205 × 220 mm bed. Base: 47 149.59 mm³, 3 512 triangles, 1 connected body. Lid/lid_print:
+16 807.05 mm³, 1 220 triangles, 1 connected body.
 
 Three genuine mesh/print defects were found and fixed in this audit:
 
@@ -62,6 +63,21 @@ are **seating-contact artifacts, not fit passes**. Fit is established only by a 
    1.0 mm projection, and hook engagement rose from 0.60 to 0.80 mm with the same 0.05 mm axial
    clearance. The coupon lip was also given the same 0.1 mm lid overlap, so `coupon_lid_print` is
    now 1 connected body (was 2). **Still unverified in ABS until printed.**
+6. **Catch-rib apex sliver** — the previous hull ended in 0.10 mm slabs even though the
+   nominal catch projection was 1.0 mm. The rib now uses 0.80 mm solid end sections; its top
+   projection is 0.75 mm and its lower catch face remains 1.0 mm. The 0.80 mm value is the
+   conservative FDM positive-feature minimum from the approved DfAM gate, not a strength proof;
+   ABS layer bonding and repeated latch cycles remain coupon tests.
+
+### Fit and wiring audit
+
+Command: `python hardware/enclosure_fit_matrix.py`
+Result: **0 hard CAD contradictions**, but only **35 CAD_PASS relationships**; **22 items remain
+UNVERIFIED** and **3 printability items NEEDS_INFO**. The audit deliberately does not print a
+blanket “fit passed” claim. The principal unresolved items are the keypad body/button-field and
+wrong ribbon side, fitted SD/RTC/MPU envelopes and SD-card access, fitted ESP32/USB connector,
+LED and reed dimensions, LDR height and orientation, USB/wire strain relief, the 0.60 mm platform
+skin, the 11 mm USB-slot bridge, and the catch-rib's printed strength.
 
 Light sealing is **not** verified or claimed. See `hardware/LIGHT_SEAL_AUDIT.md` for the exact
 external openings and `hardware/LIGHT_SEAL_KIT.md` for the required physical isolation and
@@ -76,22 +92,24 @@ revision, `base`, `lid_print` and both coupons were re-sliced; the other five pa
 
 | Part | Sliced ABS |
 |---|---:|
-| base | 47.920 g |
+| base | 47.950 g |
 | lid_print | 18.570 g |
 | keypad_backer | 6.790 g |
 | keypad_bezel | 2.810 g |
 | platform_print | 14.400 g |
 | reed_bracket_print | 1.650 g |
 | ldr_tray_print | 1.610 g |
-| **Total (brim included)** | **93.7500 g** |
-| Interface coupons (excluded) | 17.990 g |
+| **Total (brim included)** | **93.7800 g** |
+| Interface coupons (excluded) | 18.000 g |
 
-`MASS_100G_CLAUSE=PASS`, margin **6.250 g**. This is Orca's `total filament used [g]` **including
-brim**, not a weighed part; the 87.97 g mesh bound is the lower estimate and 93.750 g the
+`MASS_100G_CLAUSE=PASS`, margin **6.220 g**. This is Orca's `total filament used [g]` **including
+brim**, not a weighed part; the 88.01 g mesh bound is the lower estimate and 93.780 g the
 pessimistic one. Two print-orientation rules are mandatory: slice `platform_print`, not `platform`
 (the 0.6 mm skin would otherwise be a 96 × 24 mm bridge), and slice `lid_print` (the 76 × 69 keypad
-opening would otherwise be a bridge). The rear USB-C inlet needs one 11 mm bridge; ≤0.5 mm sag is
-acceptable against 1.375 mm of plug side clearance but must be inspected.
+opening would otherwise be a bridge). The rear USB-C inlet needs one 11 mm bridge, which exceeds
+the approved DfAM gate's conservative 10 mm unsupported-bridge default. That source states the
+bridge limit has no measured counterpart, so the bridge is **NEEDS_INFO**, not a claimed pass; it
+must be inspected in the printed coupon.
 
 ## 3. Firmware — verified by compilation and code audit
 
@@ -207,7 +225,7 @@ MPU6050, LEDs/resistors, reed and SD VCC stay disconnected, and modules are re-a
 
 ## 6. BLOCKED — requires physical parts or measurements
 
-1. **Print the 17.99 g interface coupon first.** Clip engagement, 0.30 mm lip fit, ABS shrinkage
+1. **Print the 18.00 g interface coupon first.** Clip engagement, 0.30 mm lip fit, ABS shrinkage
    and warp are unknown; no fit or strength claim is made without it.
 2. **Four lever switches.** Only two roller switches are on hand. Body 21 × 6 × 10 mm, 9.5 mm hole
    pitch and 2 mm lever height are ASSUMED, and the tower/platform heights derive from them.

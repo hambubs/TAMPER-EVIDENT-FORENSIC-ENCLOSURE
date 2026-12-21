@@ -9,7 +9,8 @@ OUT = ROOT / "simple_stl"
 OPENSCAD = Path(r"C:\Program Files\OpenSCAD\openscad.com")
 PARTS = (
     "base", "lid", "lid_print", "keypad_backer", "keypad_bezel", "platform",
-    "platform_print", "reed_bracket_print", "ldr_tray_print",
+    "platform_print", "electronics_platform", "electronics_platform_print",
+    "reed_bracket_print", "ldr_tray_print",
     "evidence_block", "coupon_base", "coupon_lid", "coupon_lid_print",
     "collision_lid_base", "collision_platform_base",
     "collision_platform_lid", "collision_backer_tunnel",

@@ -1,6 +1,6 @@
 # Compact evidence box — design and verification status
 
-Status: **CAD complete, meshes clean, Orca-sliced at 93.750 g ABS, revised latch not yet printed.** Physical fit,
+Status: **CAD complete, meshes clean, Orca-sliced at 93.780 g ABS, revised latch not yet printed.** Physical fit,
 clip strength, light-tightness, switch actuation, reed pull-in and printed mass remain UNVERIFIED.
 The old `PRINT_LIGHT_100G/` package is untouched and stays the compliant fallback; the 245 g
 solid-wall predecessor is archived as `simple_evidence_box_solid_245g.scad`.
@@ -27,7 +27,7 @@ Dimensions marked DESIGN are choices; ASSUMED values are **not measured** and ga
 | Corner radius | 3.0 mm | DESIGN |
 | Lid lip | 3.6 mm deep × 1.2 mm thick, 0.30 mm clearance | DESIGN TARGET, coupon required |
 | Lid retention | 2 printed side clips, 12 mm wide x 2.4 mm thick, 8 mm root buttress, front and rear centre | DESIGN, 19 Dec revision |
-| Catch rib | z = 20-24, 1.0 mm projection, flat underside, ramped top | DESIGN, 19 Dec revision |
+| Catch rib | z = 20-24, 1.0 mm lower projection, 0.80 mm minimum section, flat underside, ramped top | DESIGN, 19 Dec revision; DfAM feature minimum, strength unverified |
 | Hook engagement / axial play | 0.80 mm / 0.05 mm | derived, measured in `simple_box_checks.py` |
 | Clip root overlap / beam length | 0.60 mm body, 0.50 mm flange / 26.85 mm | derived, `simple_box_checks.py` |
 | Keypad opening | 76 × 69 mm through the lid | user input |
@@ -49,7 +49,7 @@ Dimensions marked DESIGN are choices; ASSUMED values are **not measured** and ga
 | LEDs | 5.1 mm holes at x = 45 and 121, z = 12; 6.0 × 1.2 mm flange recess | user input |
 | Rear USB-C inlet | 11 × 5 mm at z = 4.33–9.33, centre 6.83 mm | DESIGN, ESP32 supply only |
 | ESP32 cradle | open frame for a 25.40 × 62.74 mm PCB, centred in X | Espressif DXF v1.1 callouts |
-| ESP32 rear board edge to wall | 1.51 mm | derived |
+| ESP32 rear board edge to wall | 1.45 mm | derived |
 | PCB cradles (all four) | open frame, ledge z = 3.0–3.6, locating wall to 4.2 | DESIGN, see §4 |
 
 ## 3. Why the reed and LDR brackets are separate parts
@@ -95,14 +95,14 @@ the front end wall takes the plug's insertion force. Removing the floors also re
 
 | Part | Orientation | Sliced ABS |
 |---|---|---:|
-| `base` | as modelled, floor on the bed, no support | 47.920 g |
+| `base` | as modelled, floor on the bed, no support | 47.950 g |
 | `lid_print` | visible top face on the bed; lip, tunnel, boss, clips grow upward | 18.570 g |
 | `keypad_backer` | flat | 6.790 g |
 | `keypad_bezel` | flat | 2.810 g |
 | `platform_print` | **rotated 180°**, phone-side skin on the bed | 14.400 g |
 | `reed_bracket_print` | channel floor on the bed, channel open upward | 1.650 g |
 | `ldr_tray_print` | tray floor on the bed, ribs and weld flange upward | 1.610 g |
-| **Total** | | **93.7500 g** |
+| **Total** | | **93.7800 g** |
 
 `platform_print` must be sliced, not `platform`: in the assembly orientation the 0.6 mm skin would
 be a 96 × 24 mm unsupported bridge. The lid is likewise exported rotated so the 76 × 69 keypad
@@ -110,12 +110,12 @@ opening needs no bridge. The rear USB-C inlet does require one **11 mm bridge**;
 sag is harmless against 1.375 mm of plug side clearance, but it is on the inspection list.
 
 Mass figures are Orca `total filament used [g]` **including brim**, not a weighed print. The
-mesh-derived conservative bound is 84 589.58 mm3 x 1.04 g/cm3 = **87.97 g**, so the 93.750 g sliced
-figure is the pessimistic one. Margin to 100 g: **6.250 g**.
-(`coupon_base` 12.480 + `coupon_lid_print` 5.510 = **17.990 g**) are excluded from box mass.
+mesh-derived conservative bound is 84 623.93 mm3 x 1.04 g/cm3 = **88.01 g**, so the 93.780 g sliced
+figure is the pessimistic one. Margin to 100 g: **6.220 g**.
+(`coupon_base` 12.490 + `coupon_lid_print` 5.510 = **18.000 g**) are excluded from box mass.
 
-Mesh quality: base 47 115.23 mm3, 3 512 triangles, **0 degenerate, 0 non-manifold**; every other
-part is also degenerate- and non-manifold-free. Latches were revised on 19 Dec after the printed latch broke at its root: the clip body and flange now overlap the lid by 0.60/0.50 mm instead of butt-contacting it, an 8 mm buttress spreads the peel load, the clip wall is 2.4 mm, the rib moved to z=20-24 with a 1.0 mm projection and hook engagement is 0.80 mm. The earlier faults found and fixed during the audit were
+Mesh quality: base 47 149.59 mm3, 3 512 triangles, **0 degenerate, 0 non-manifold**; every other
+part is also degenerate- and non-manifold-free. Latches were revised on 19 Dec after the printed latch broke at its root: the clip body and flange now overlap the lid by 0.60/0.50 mm instead of butt-contacting it, an 8 mm buttress spreads the peel load, the clip wall is 2.4 mm, the rib moved to z=20-24 with a 1.0 mm lower projection, a 0.80 mm minimum section and 0.80 mm hook engagement. The former 0.10 mm rib-apex sliver was replaced by solid end sections; printed ABS strength is still a coupon test. The earlier faults found and fixed during the audit were
 zero-volume contacts — screw bosses that only *touched* their plate, and clip ribs ending exactly
 on the wall face — which left separate mesh components and 16 degenerate triangles. The bosses are
 now full-height pillars standing on the floor, which also makes them printable: a boss suspended
@@ -124,18 +124,51 @@ under the plate would have been extruded into thin air inside the tower cavity.
 ## 6. Electronics and firmware
 
 Pin map and power rules are in `WIRING.md`; the jumper list is `FOLLOW_THIS_WIRING.md`;
-`breadboard_netlist.csv` (64 rows) is validated by `breadboard_checks.py` against the firmware's
+`breadboard_netlist.csv` (67 rows) is validated by `breadboard_checks.py` against the firmware's
 own constants. MPU6050 at **0x69** (`AD0` to 3.3 V) with DS3231 at `0x68`, reed on GPIO5, **four
 independent evidence-corner inputs** on GPIO42/41/40/39, LDR `AO` on GPIO6, LEDs on GPIO4/47 with 330 Ω (3.94 mA).
 
-Firmware builds: **RAM 7.6 % (24 936 B), Flash 12.3 % (410 638 B)**. Three audit fixes are in:
+Firmware builds: **RAM 7.8 % (25 416 B), Flash 6.4 % (416 816 B)**. Three audit fixes are in:
 `BOOT` is written before `setupMpu()` so an absent MPU cannot suppress the boot record; the hold
 **reason** is persisted in NVS and restored on reboot instead of a bare boolean; and motion is
 **log-only**, rate limited to one record per 10 s, because a 120 mg delta at 20 Hz is a 0.059 m/s
 velocity change that ordinary carrying exceeds — latching a tamper hold on it would have
 manufactured false evidence.
 
-## 7. BLOCKED — nothing below is verified
+## 7. Fit/wiring audit — no blanket fit pass
+
+`python hardware/enclosure_fit_matrix.py` re-evaluates every PCB cradle call site from the SCAD,
+checks cradle/tower interference, slots and measured/assumed envelopes, the keypad-ribbon corridor,
+module service access, and conservative DfAM facts. Current result: **35 CAD_PASS relationships,
+22 UNVERIFIED items, 3 NEEDS_INFO printability items, and 0 hard CAD contradictions**. These counts
+describe the model only; they are not physical-fit certification. In particular, the keypad
+aperture has 0.00 mm nominal side clearance, the LED and USB fits rely on unmeasured parts, the SD
+card face is unknown, and no dedicated USB/wire strain-relief geometry is modelled.
+
+## 8. Optional loose wiring deck (not part of the base)
+
+`electronics_platform` / `electronics_platform_print` is a separate insert for loose bench wiring,
+not an exact-fit cradle and not part of the printed base. Numbers below are **design choices**:
+
+| Feature | Value | Basis |
+|---|---:|---|
+| Plate | 110.00 x 60.00 x 1.20 mm | DESIGN, two 0.60 mm extrusions |
+| Central pass-through | 40.00 x 30.00 mm | DESIGN, wiring/header access |
+| Legs | 3.60 mm high, 6.00 mm square posts | DESIGN, 3 x 1.20 mm and 5 x 1.20 mm extrusions |
+| Deck top height | 6.00 mm above the floor | derived `floor_t + deck_leg_h + deck_t` |
+| Headroom under evidence platform | 12.00 mm | derived `platform_z - deck_top_z` |
+| Clearance to switch towers | 2.90 mm in X and 2.90 mm in Y | derived `deck_x0 - (tower_inset + tower_x)` |
+
+Mesh: **6994.24 mm³**, 288 triangles, 1 body, 0 degenerate, 0 non-manifold. Sliced mass **8.400 g**,
+recorded in `simple_wiring_platform_slice_results.json` and **excluded** from the 93.780 g enclosure
+total because the deck is optional.
+
+The plate prints flat with the posts upward, so the 40 x 30 mm opening needs no bridge. Retention,
+module placement, connector access and wire bend radius are **UNVERIFIED**: the deck is deliberately
+not module-specific, and `enclosure_fit_matrix.py` reports all three as UNVERIFIED/NEEDS_INFO rather
+than a fit pass.
+
+## 9. BLOCKED — nothing below is verified
 
 1. Keypad body thickness, button field and front ribbon exit; the 1.6 mm pad is assumed.
 2. Evidence weight, and four switches' operating/release forces. Only two roller switches are on
@@ -149,7 +182,7 @@ manufactured false evidence.
 7. Rear USB-C inlet against the real cable: receptacle height, plug overmold, 11 mm bridge, and
    the foam light seal. The fitted board is a CH343 USB-C clone, not the official two-micro-USB
    board, so the DXF fixes the outline but not the connector.
-8. Clip engagement, 0.30 mm lip fit, ABS shrinkage and warp - print the 17.99 g coupon first.
+8. Clip engagement, 0.30 mm lip fit, ABS shrinkage and warp - print the 18.00 g coupon first.
 9. Printed mass, light-tightness at the lid seam/LED holes/inlet, and LDR dark/bright millivolts.
 10. Full firmware has not been flashed with modules attached; the board's `5V` pin reads 59 mV on
     USB and must not be used as a supply output.

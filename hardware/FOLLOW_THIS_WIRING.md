@@ -1,6 +1,6 @@
 # Follow this wiring exactly — 26MSDFR022
 
-Enclosure: `simple_evidence_box.scad`, 166 × 86 × 45 mm base, sliced ABS **93.750 g**.
+Enclosure: `simple_evidence_box.scad`, 166 × 86 × 45 mm base, sliced ABS **93.780 g**.
 Firmware: `firmware/src/main.cpp` (MPU6050 `0x69`, reed GPIO5, independent evidence corners GPIO42/41/40/39, LDR `AO` GPIO6).
 This list replaces every earlier version: **no ADXL345, no EOLR resistors, no internal power bank,
 no parallel switch pair.**

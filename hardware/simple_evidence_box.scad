@@ -44,6 +44,14 @@ clip_t = 2.4;                 // 4 x 0.6 mm extrusion; thicker root, less peel
 rib_bottom_z = 20.0;          // moved down 4 mm: longer beam = lower root strain
 rib_top_z = 24.0;
 rib_projection = 1.0;         // 1.0 mm deep catch face (was 0.8)
+rib_wall_overlap = 0.05;      // existing design union overlap into the wall
+// Conservative FDM positive-feature minimum from the approved MemPalace
+// dfam-check node (earthtojake/text-to-cad, MIT).  The old rib hull used
+// 0.10 mm end slabs; this makes every section at least 0.80 mm.  The source
+// says this limit has no measured counterpart, so rib strength still requires
+// the printed coupon rather than a calculated PASS.
+rib_min_section = 0.8;
+rib_top_projection = rib_min_section - rib_wall_overlap; // 0.75 mm
 clip_gap = 0.3;               // clearance between clip inner face and rib outer face
 clip_outer_y = -(rib_projection + clip_gap + clip_t); // -3.7; inner face -1.3
 hook_top_z = rib_bottom_z - 0.05; // 0.05 mm assembly clearance; ledge contacts on lift
@@ -59,6 +67,10 @@ clip_gusset_d = 1.0;          // buttress depth; 0.3 mm clear of the outer wall
 keypad_w = 76;
 keypad_d = 69;
 keypad_recess_r = 2.0;
+// The aperture is intentionally not widened with an invented FDM clearance:
+// body versus button-field definition, pad thickness and printed-hole tolerance
+// are still unmeasured. enclosure_fit_matrix.py therefore reports this as
+// UNVERIFIED and requires the interface coupon before any lid fit is claimed.
 keypad_pad_t = 1.6;           // ASSUMED, measure
 backer_t = 0.96;              // 4 x 0.24 mm layers; glued, not free-standing
 backer_overlap = 2.0;
@@ -171,8 +183,8 @@ ldr_module_top = ldr_module_z + ldr_mod_pcb_t + ldr_mod_top_h;  // 43.8 < 45
 // 7. LEDs, electronics cradles and service inlet
 led_x = [45, 121];
 led_z = 12;
-led_hole_d = 5.1;
-led_recess_d = 6.0;
+led_hole_d = 5.1;             // user input; actual LED body/flange remain UNVERIFIED
+led_recess_d = 6.0;           // user input; actual LED flange remains UNVERIFIED
 led_recess_h = 1.2;
 
 // PCB cradle geometry. OPEN FRAME, NO FLOOR: BREADBOARD.md:21 records factory
@@ -198,7 +210,14 @@ cradle_pin_clear = cradle_ledge_z - floor_t;   // 2.4 mm for header tails
 esp_len = 62.74;
 esp_w = 25.40;
 esp_cradle_x = box_x / 2 - (esp_w + 2 * cradle_clear + 2 * cradle_rail_t) / 2;
-esp_cradle_y = 19.0;          // rear board edge 1.51 mm from rear wall inner face
+esp_cradle_y = 19.06;         // Formula: (box_y - wall_t + 0.10)
+                              //              - (esp_len + 2*cradle_clear
+                              //                 + 2*cradle_rail_t)
+                              //              = 19.06 mm.
+                              // The 0.10 mm wall overlap is the same DESIGN-union
+                              // allowance used by the switch towers; it prevents a
+                              // zero-volume seam. Printed-fit uncertainty remains
+                              // UNVERIFIED and requires the interface coupon.
 
 // GY-521-class MPU6050 envelope. ASSUMED; measure the actual board before print.
 mpu_x = 22;
@@ -326,22 +345,29 @@ module pcb_cradles() {
 }
 
 module clip_rib(rear = false, x = clip_x) {
-  // Flat 0.8 mm catch face at the bottom, sloped top as the assembly ramp.
-  // The hook ledge rides the ramp outward during closing, then snaps under
-  // the flat face. Under lift the contact is flat, so the lid does not cam
-  // the clip open by itself.
-  // Both hull slabs reach 0.05 mm INTO the wall (y>0 front, y<box_y rear).
-  // Ending them exactly on the outer wall face left the rib in zero-volume
-  // contact, i.e. a separate mesh component rather than a welded catch.
+  // Flat 1.0 mm catch face at the bottom and a solid ramp above it.  The ramp
+  // reduces the projection from 1.0 mm to 0.75 mm while keeping the section at
+  // or above rib_min_section (0.80 mm).  The previous 0.10 mm hull end slabs
+  // formed a fragile sliver at the apex.
+  //
+  // The hook ledge still has to flex outward by the top projection to pass the
+  // rib while closing.  Both hull sections overlap the wall by 0.05 mm so the
+  // union has volume instead of a zero-volume contact.  Calculated geometry is
+  // not a strength proof: ABS print orientation, layer bonding and repeated
+  // latch cycles remain coupon tests.
   if (!rear) {
     hull() {
-      translate([x, -rib_projection, rib_bottom_z]) cube([clip_w, rib_projection + 0.05, 0.1]);
-      translate([x, -0.05, rib_top_z - 0.1]) cube([clip_w, 0.10, 0.1]);
+      translate([x, -rib_projection, rib_bottom_z])
+        cube([clip_w, rib_projection + rib_wall_overlap, rib_min_section]);
+      translate([x, -rib_top_projection, rib_top_z - rib_min_section])
+        cube([clip_w, rib_top_projection + rib_wall_overlap, rib_min_section]);
     }
   } else {
     hull() {
-      translate([x, box_y - 0.05, rib_bottom_z]) cube([clip_w, rib_projection + 0.05, 0.1]);
-      translate([x, box_y - 0.05, rib_top_z - 0.1]) cube([clip_w, 0.10, 0.1]);
+      translate([x, box_y - rib_wall_overlap, rib_bottom_z])
+        cube([clip_w, rib_projection + rib_wall_overlap, rib_min_section]);
+      translate([x, box_y - rib_wall_overlap, rib_top_z - rib_min_section])
+        cube([clip_w, rib_top_projection + rib_wall_overlap, rib_min_section]);
     }
   }
 }
@@ -587,6 +613,51 @@ module platform_print() {
   translate([0, box_y, platform_top_z]) rotate([180, 0, 0]) platform();
 }
 
+// 11b. Simple loose electronics/wiring platform. DESIGN ONLY: this is not an
+// exact-fit cradle and is not part of the printed base. It is a separate insert
+// for bench wiring or a low-density layout. All dimensions are DESIGN choices;
+// printed fit, module retention and wire bend radius remain UNVERIFIED.
+deck_x = 110;                 // DESIGN: clears the corner switch towers
+deck_y = 60;                  // DESIGN: clears the corner switch towers
+deck_t = floor_t;             // 1.2 mm plate, two 0.6 mm extrusions
+deck_leg_h = 3 * wall_t;      // 3.6 mm; three 1.2 mm layers
+deck_post = 5 * wall_t;       // 6.0 mm square post, five 1.2 mm extrusions
+deck_cut_x = 40;              // DESIGN: central wiring/header pass-through
+deck_cut_y = 30;              // DESIGN: central wiring/header pass-through
+deck_x0 = (box_x - deck_x) / 2;
+deck_y0 = (box_y - deck_y) / 2;
+deck_top_z = floor_t + deck_leg_h + deck_t; // 6.0 mm in the box
+deck_wire_headroom = platform_z - deck_top_z; // 12.0 mm above the deck top
+
+assert(deck_x0 > tower_inset + tower_x, "deck must clear the switch towers");
+assert(deck_y0 > tower_inset + tower_y, "deck must clear the switch towers");
+assert(deck_x0 + deck_x < box_x - tower_inset - tower_x,
+       "deck must clear the switch towers");
+assert(deck_y0 + deck_y < box_y - tower_inset - tower_y,
+       "deck must clear the switch towers");
+assert(deck_top_z < platform_z, "deck must stay below the evidence platform");
+
+module electronics_platform() {
+  // rrect() is centred, so translate to the box centre, not to deck_x0/y0.
+  translate([box_x / 2, box_y / 2, floor_t + deck_leg_h]) {
+    difference() {
+      linear_extrude(height = deck_t) rrect(deck_x, deck_y, 2);
+      translate([-deck_cut_x / 2, -deck_cut_y / 2, -0.1])
+        cube([deck_cut_x, deck_cut_y, deck_t + 0.2]);
+    }
+    for (sx = [-deck_x / 2, deck_x / 2 - deck_post],
+         sy = [-deck_y / 2, deck_y / 2 - deck_post])
+      translate([sx, sy, -deck_leg_h])
+        cube([deck_post, deck_post, deck_leg_h]);
+  }
+}
+
+module electronics_platform_print() {
+  // Plate on the bed, posts upward. Rotate into place after printing.
+  translate([0, deck_y, floor_t + deck_leg_h + deck_t])
+    rotate([180, 0, 0]) electronics_platform();
+}
+
 // 12. Interface coupon: full-height side clip, lip, reed/magnet and switch plate
 coupon_x = 50;
 coupon_y = 40;
@@ -697,6 +768,8 @@ else if (part == "keypad_backer") keypad_backer();
 else if (part == "keypad_bezel") keypad_bezel();
 else if (part == "platform") platform();
 else if (part == "platform_print") platform_print();
+else if (part == "electronics_platform") electronics_platform();
+else if (part == "electronics_platform_print") electronics_platform_print();
 else if (part == "reed_bracket") reed_bracket();
 else if (part == "reed_bracket_print") reed_bracket_print();
 else if (part == "ldr_tray") ldr_tray();

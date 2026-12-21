@@ -4,17 +4,18 @@
   "filament": "wol3d ABS",
   "nozzle_mm": 0.6,
   "layer_height_mm": 0.24,
-  "sliced_total_grams_including_brim": 93.75,
+  "sliced_total_grams_including_brim": 93.78,
+  "sliced_coupon_total_grams_including_brim_excluded_from_box_mass": 18.0,
   "physical_fit_or_weighed_mass_verified": false,
   "parts": [
     {
       "order": 1,
       "part": "base",
-      "grams_sliced": 47.92,
+      "grams_sliced": 47.95,
       "gcode": "simple_abs_slice/base/plate_1.gcode",
       "stl": "simple_stl/base.stl",
-      "gcode_sha256": "a3f983400ca0c200db866e1bc48ca9fc929099da28b92381e438a9e0374ea229",
-      "stl_sha256": "e75cd026e7b4a25eb82d3beb28d3618876e8a14be8bdf544917e805875691843"
+      "gcode_sha256": "b0661caff982268c7cc15262ca2250c39d9d1c34fae504cd036fa62eb561aaa9",
+      "stl_sha256": "13cd8f1b14b3b4f8764c26361fac74ed5b9cf032acf75b5a39dfb3e39ae91b9d"
     },
     {
       "order": 2,
@@ -22,8 +23,8 @@
       "grams_sliced": 14.4,
       "gcode": "simple_abs_slice/platform_print/plate_1.gcode",
       "stl": "simple_stl/platform_print.stl",
-      "gcode_sha256": "7008a20a2962638fecf7a9c13a7c5498719f76e7059caafce0cca36f2c3aa150",
-      "stl_sha256": "e0cb580b39ff56e4b9c0314870013bc8764fc408a5940335ff9b9a7233390035"
+      "gcode_sha256": "c8120de08f4e7bb4cc1b9c371f77b5e83c31c66c2d1ff577204c69267378014a",
+      "stl_sha256": "1be81133658a09a0f30bf12d41486b9b9eabd76f9934d43c95852d474942226b"
     },
     {
       "order": 3,
@@ -31,8 +32,8 @@
       "grams_sliced": 18.57,
       "gcode": "simple_abs_slice/lid_print/plate_1.gcode",
       "stl": "simple_stl/lid_print.stl",
-      "gcode_sha256": "4f67145913f2651555e81e9656dd0374187f61796eb0d038082db7aa98a39e9c",
-      "stl_sha256": "c7d64d02dff2c30e80d17c285fa013bd308210be5ec49c858a51fcbf4ed8e07c"
+      "gcode_sha256": "08f63433f70fe4c7633e60d7b06a62d953cea13528502e0ebc6107dd19dc1103",
+      "stl_sha256": "19439d11e436020af1eb023481a1a4d40283ff0c9eaedd7483c0f9d82759e1ce"
     },
     {
       "order": 4,
@@ -40,8 +41,8 @@
       "grams_sliced": 6.79,
       "gcode": "simple_abs_slice/keypad_backer/plate_1.gcode",
       "stl": "simple_stl/keypad_backer.stl",
-      "gcode_sha256": "7dad5b71e65b1198e1351caab4b9a4325c8a34ea53cd8d4191167fdf8fd41adf",
-      "stl_sha256": "b3f86b5ff44ad71264de654529e6a767e4e015a913ca5cb9fd88c6ce1169c751"
+      "gcode_sha256": "fc2613f3d78522d6bfd67ff5e352829151b7fde575680b0bfc7ec180e0e7752c",
+      "stl_sha256": "8f39473853015e97b1160eb7518ff9ec825d006a46e8d11f7fa058cf1e0aad54"
     },
     {
       "order": 5,
@@ -49,8 +50,8 @@
       "grams_sliced": 2.81,
       "gcode": "simple_abs_slice/keypad_bezel/plate_1.gcode",
       "stl": "simple_stl/keypad_bezel.stl",
-      "gcode_sha256": "9243db6148e2709ba0a3e974fc9a196ab807271d700de93d064ed798043086c7",
-      "stl_sha256": "387a1c632a451d1cdcc03c4b7c9c395a14a711e9dbddc5d02dc9b837c92a4d59"
+      "gcode_sha256": "cdc1bfd9bd4f45c86346801286197f5b6de15780ac3734027c765f489bc26590",
+      "stl_sha256": "6f4cb129da8359735fb20d5abe83a44c5e9e002cd7d546f67d35c65fb3fa5a38"
     },
     {
       "order": 6,
@@ -58,8 +59,8 @@
       "grams_sliced": 1.65,
       "gcode": "simple_abs_slice/reed_bracket_print/plate_1.gcode",
       "stl": "simple_stl/reed_bracket_print.stl",
-      "gcode_sha256": "7524c0b789639d223645bfa157c20234239cd804af12b7206fa78b32685a07c1",
-      "stl_sha256": "4c7eacd34389fdcec0034cdc52b7311b3f885799d97ec86675737557fa08a72a"
+      "gcode_sha256": "b89bdd042af039e2625355699dfb2c143da43da1d138190e0c89c69437547879",
+      "stl_sha256": "67ab7b6d63576d5868ef8a5c489394d9f49c8f7eea4c51984198b8d8539ee626"
     },
     {
       "order": 7,
@@ -67,8 +68,39 @@
       "grams_sliced": 1.61,
       "gcode": "simple_abs_slice/ldr_tray_print/plate_1.gcode",
       "stl": "simple_stl/ldr_tray_print.stl",
-      "gcode_sha256": "3cbd87d774ea9e7beff33d0395a7c9c539710d3501c8c75f414eecc67c7a4893",
-      "stl_sha256": "8024da822cbd650c5f4e1d9ce69e7e38975fac0eef9993e1f5abd09f44784244"
+      "gcode_sha256": "c2dfc0a215a63a1bd3d4aeed7184b4be9d8f99a9a858e36517bd253fa9afca0d",
+      "stl_sha256": "7067bbc9a2dbdf874d7e61f85b951702d0eeb41f15fb50d30e0ce76fd77de87f"
+    }
+  ],
+  "coupon_parts": [
+    {
+      "order": 1,
+      "part": "coupon_base",
+      "grams_sliced": 12.49,
+      "gcode": "simple_abs_slice/coupon_base/plate_1.gcode",
+      "stl": "simple_stl/coupon_base.stl",
+      "gcode_sha256": "ade7c2298dcbeae99a8a30b8c76b9ad39d29b3b794e383afc6f9d1c654e6f8e5",
+      "stl_sha256": "ad2d20d79eda8f4772b7a8477930a549eaf8486f0051998443dab9d730c64de6"
+    },
+    {
+      "order": 2,
+      "part": "coupon_lid_print",
+      "grams_sliced": 5.51,
+      "gcode": "simple_abs_slice/coupon_lid_print/plate_1.gcode",
+      "stl": "simple_stl/coupon_lid_print.stl",
+      "gcode_sha256": "49141e4d5ac693d63dbd132b9dd65d401f7c1f506830309c16381a327f01023a",
+      "stl_sha256": "5ea1fb67abddcfe41d08c3ae02a5b6680013a27b38ca0ee048e3aac533ab4da4"
+    }
+  ],
+  "optional_parts_excluded_from_box_mass": [
+    {
+      "order": 1,
+      "part": "electronics_platform_print",
+      "grams_sliced": 8.4,
+      "gcode": "simple_abs_slice/electronics_platform_print/plate_1.gcode",
+      "stl": "simple_stl/electronics_platform_print.stl",
+      "gcode_sha256": "ba16bc36147718d1bc613fd2265d94623c389ef7e59e957b7654475f1604567e",
+      "stl_sha256": "de1f0142935d255a68d2dc404251730ca8e634f532b6cbf200c2d4997f75c285"
     }
   ]
 }
