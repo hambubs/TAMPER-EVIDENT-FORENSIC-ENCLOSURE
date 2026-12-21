@@ -13,7 +13,9 @@ firmware/include/secrets.h
 # Archived/superseded designs are not part of the submission
 archive/
 
-# Machine-specific Orca output contains absolute local paths
+# Sliced G-code is machine-specific; STLs and slice mass table are committed
+hardware/enclosure_abs_slice/
 hardware/*_slice_results.json
+!hardware/enclosure_abs_slice_results.json
 hardware/orca_lightweight/
 *.lnk

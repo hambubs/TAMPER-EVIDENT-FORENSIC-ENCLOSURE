@@ -1,6 +1,6 @@
 # Follow this wiring exactly — 26MSDFR022
 
-Enclosure: `simple_evidence_box.scad`, 166 × 86 × 45 mm base, sliced ABS **93.780 g**.
+Enclosure: `evidence_box.scad` (v2), 166 × 86 × 58 mm base, sliced ABS **97.82 g** (see `EVIDENCE_BOX.md`).
 Firmware: `firmware/src/main.cpp` (MPU6050 `0x69`, reed GPIO5, independent evidence corners GPIO42/41/40/39, LDR `AO` GPIO6).
 This list replaces every earlier version: **no ADXL345, no EOLR resistors, no internal power bank,
 no parallel switch pair.**
@@ -104,7 +104,7 @@ The module already contains its divider, indicator LED and comparator. Use the a
 - `DO` → **not connected**.
 
 Do **not** add the former external 2.2 kΩ/10 kΩ divider. The blue trimmer affects `DO` only and
-does not calibrate `AO`. After the module is mounted in its tray:
+does not calibrate `AO`. After the module is glued under the evidence-platform tongue:
 
 1. Lid closed → serial `LDR DARK`.
 2. Lid open in the intended room → serial `LDR LIGHT`.
@@ -138,10 +138,20 @@ does not calibrate `AO`. After the module is mounted in its tray:
 
 ## Mechanical notes that affect wiring
 
-- The reed and LDR brackets are **separate printed parts**, acetone solvent-welded to the base
-  walls. Dress the reed leads out of the open channel ends; do not bend them at the glass seal.
-- The LDR module needs a right-angle header or directly soldered wires — a vertical 10 mm header
-  would foul the lid.
-- The rear USB-C inlet is for the **ESP32 supply only**. The evidence phone never connects.
-- The ESP32 and the SD/RTC/MPU modules sit in open frames, not on solid floors, because their
-  header pin tails hang below the PCBs. Measure the tails against the 2.4 mm clearance.
+- **Reed holder** (`reed_holder_print`) is a separate printed part, acetone solvent-welded flat
+  to the right inner wall so the reed channel centre sits at x = 158 mm, directly under the lid
+  magnet. Dress the two leads out through the open channel ends and down at x = 162 mm through
+  the notches in both platforms; do not bend them at the glass seal.
+- **LDR module** is glued under the evidence-platform tongue, sensor facing the 10 × 4 mm slot at
+  the front edge. Solder wires directly or use a right-angle header: the switch-platform frame is
+  only **12.0 mm below the tongue at rest** and 10.0 mm at full 2.0 mm travel, so the module plus
+  header must stay within 10.0 mm below the tongue underside.
+- **LEDs** are pushed into the lid bosses from inside (Ø5.1 body, Ø6.0 × 1.0 flange recess); their
+  leads join the ribbon run to the bay.
+- **Keypad** is stuck on the flat lid top; its ribbon passes through the 30 × 4 mm lid slot
+  (rear by default) and the matching notches in both platforms.
+- **Bay**: flat floor, no printed cradles; the ESP32 and the SD/RTC/MPU modules sit on the floor
+  on foam tape or standoffs. Clear height is **16.0 mm** (switch pin tips hang to 14.2 mm above the
+  floor inside the cup footprints). Measure the real header + plug stack against that.
+- The rear USB-C slot (12 × 7 mm, x centre 23.2 mm) is for the **ESP32 supply only**. The evidence
+  phone never connects.

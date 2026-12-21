@@ -2,7 +2,9 @@
 
 > **Start with `FOLLOW_THIS_WIRING.md` for the step-by-step jumper list.** `BREADBOARD.md`
 > holds the breadboard placement detail and the no-power checklist. The enclosure that
-> matches this document is `simple_evidence_box.scad` (166 × 86 × 45 mm base, 93.780 g sliced ABS).
+> matches this document is `evidence_box.scad` (166 × 86 × 58 mm base, 97.82 g sliced ABS;
+> see `EVIDENCE_BOX.md`). Breadboards are a bench tool only: in the box the modules sit on
+> the printed floor on Dupont leads, not on a breadboard.
 
 ## 1. What changed, and why
 
@@ -22,8 +24,10 @@ onboard RGB LED, and an unverified buzzer driver is not worth a board respin.
 ## 2. Scope and safety
 
 - Controller: ESP32-S3 DevKitC-1-class clone with a CH343 USB-C bridge. **It has factory
-  headers on both sides**, so 1.4 mm of pin tail sits below the PCB; the printed cradle is an
-  open frame for exactly this reason. Measure the tails before printing.
+  headers on both sides**, so about 1.4 mm of pin tail sits below the PCB; the enclosure
+  bay is a flat floor with no printed module cradle, so modules sit on foam tape or
+  standoffs and the tails stay clear. Measure the real pins and header stack before
+  closing the lid.
 - Every GPIO is a **3.3 V** device. No analog input may exceed 3.3 V.
 - I²C modules and the LDR module run at **3.3 V**.
 - microSD VCC depends on the module: a Catalex HW-125-class board with an onboard regulator and
@@ -83,9 +87,11 @@ Lid lifted → reed opens → **HIGH = `LID_OPEN`**. This is a single unsupervis
 it detects opening, it cannot detect a magnet held against the case by an attacker, and the
 firmware comments say so. It is tamper-**evident**, not tamper-proof.
 
-The reed sits in the open-top channel of `reed_bracket_print`; the magnet is in the lid boss.
-Modelled face-to-glass gap is **1.2 mm**, but pull-in/drop-out distance, magnet grade and
-magnetisation axis are **unmeasured**. Verify the real pair before sealing anything.
+The reed sits in the open-top channel of `reed_holder_print`, solvent-welded to the right
+inner wall (channel centre x = 158 mm); the magnet is epoxied in the lid boss directly above
+it. Modelled face-to-glass gap is **1.2 mm**, but pull-in/drop-out distance, magnet grade and
+magnetisation axis are **unmeasured**. Verify the real pair before sealing anything (the gap
+is set by `reed_gap` in `evidence_box.scad`).
 
 ## 6. Evidence corners — four independent inputs
 
@@ -112,10 +118,14 @@ Firmware mask semantics:
 Partial support is mechanically ambiguous and fails closed rather than being called evidence present.
 The actual corner mask is printed by `PINS` and `STATUS`.
 
-The platform underside is flat and rests on the four levers with a modelled **0.5 mm** gap.
-Switch body 21 × 6 × 10 mm and 3 mm terminal length are **MEASURED**. The 2 mm lever height,
-9.5 mm hole pitch and terminal row position remain **ASSUMED** because only two roller switches are
-on hand; the tower and platform heights are not fully signed off until four real switches are fitted.
+In v2 the evidence platform sits **directly on the four levers** (zero gap at rest); a 155 × 75 mm
+evidence envelope then compresses all four switches. Four printed guide pegs engage blind bores in
+the platform's guide tubes and allow **2.0 mm** of down-travel, so the guides cannot be over-driven
+by a switch whose travel is ≤ 2.0 mm. Each lever acts on a solid 16 × 15 mm pad (contact patch
+6 × 3 mm), not on a lightening hole. Switch body 21 × 6 × 10 mm and 3 mm terminal length are
+**MEASURED**. The 2 mm lever height, 9.5 mm terminal pitch and operating travel / force remain
+**ASSUMED** because only two roller switches are on hand; the cup and platform heights are not
+fully signed off until four real switches are fitted and one is measured.
 
 ## 7. LDR module — GPIO6
 
@@ -135,9 +145,12 @@ dark/bright span below 200 mV and derives 75 %/55 % thresholds from the two reco
 The LDR is a **supporting** indicator — it can be light-tight in a bright room and still be
 defeated by opening the box in the dark, so it never proves opening on its own.
 
-The module rides on `ldr_tray_print`, sensor face up. Its **31 × 14 mm plan size is MEASURED**;
-the tray matches it and `sda` wiring is unaffected. The package height above the PCB is still
-ASSUMED: use a right-angle header or solder wires directly if the fitted header fouls the lid.
+The module is glued under the evidence platform's LDR tongue (x 52..66, y 4..35), looking at the
+box interior through the **10 × 4 mm slot** at the front edge of the platform (x 54..64, y 3..7),
+ahead of the evidence envelope. Its **31 × 14 mm plan size is MEASURED**; the module height above
+its PCB and the exact sensor position/orientation under the tongue are **UNVERIFIED** — check that
+the sensor faces the slot and clears the switch platform by 2.0 mm of down-travel before gluing.
+Firmware auto-detects which way round the module is mounted (`applyLdrCalibration`).
 
 ## 8. I²C — MPU6050 at 0x69 and DS3231 at 0x68
 

@@ -1,14 +1,13 @@
 # Breadboard construction — 26MSDFR022
 
 `FOLLOW_THIS_WIRING.md` is the authoritative jumper list and `breadboard_netlist.csv` is the
-machine-checked netlist (64 rows, validated by `breadboard_checks.py` against the firmware's own
+machine-checked netlist (67 rows, validated by `breadboard_checks.py` against the firmware's own
 pin constants). This file covers **placement, identification and inspection** — the things a
 netlist cannot express.
 
 > This revision has **no ADXL345, no EOLR resistor network, no internal power bank and no
-> parallel evidence-switch pair**. The old diagrams and their generators have been moved to
-> `superseded_wiring/` so they cannot be mistaken for build instructions. They show the removed
-> circuit; do not wire from them.
+> parallel evidence-switch pair**. The breadboard is a bench tool only: in the box the modules
+> sit on the printed floor on Dupont leads (see `EVIDENCE_BOX.md` §"Bay layout").
 
 ## 1. Boards and rails
 
@@ -56,8 +55,10 @@ Applying 5 V to a bare board destroys the card interface. FAT32, only device on 
 ### Lid reed (GPIO5)
 One lead to GPIO5, the other to GND. No resistors: the firmware uses the internal pull-up and
 reads LOW when the magnet holds the reed closed. Polarity does not matter. In the enclosure the
-reed lies in an **open-top** channel with its leads leaving straight through the channel ends;
-bending a lead at the glass seal is the usual way these parts are broken.
+reed lies in the **open-top** channel of `reed_holder_print` (solvent-welded to the right inner
+wall, channel centre x = 158 mm), with the magnet epoxied in the lid boss above it. Its leads
+leave straight through the channel ends and turn down at x = 162 mm through the matching notch in
+both platforms; bending a lead at the glass seal is the usual way these parts are broken.
 
 ### Four evidence switches (GPIO42/41/40/39)
 Wire each switch with C to its own GPIO and NO to GND; leave NC open. Each input has an internal
@@ -68,8 +69,9 @@ mistaken for evidence removal. `1111` is the only accepted full mask; `0001–01
 `VCC` 3.3 V, `GND`, `AO` to GPIO6, `DO` open. The module already contains its divider, indicator
 LED and comparator, so **no external divider** is added. The blue trimmer adjusts only the `DO`
 comparator and does not calibrate `AO`. Calibration is by measurement with the module in its final
-tray: `LDR DARK` with the lid closed, `LDR LIGHT` with the lid open in the intended room, then
-`LDR APPLY`. A span under 200 mV is rejected. Light is a supporting indicator only — a box opened
+position under the evidence-platform tongue: `LDR DARK` with the lid closed, `LDR LIGHT` with the lid open in the intended room, then
+`LDR APPLY` with the module mounted under the evidence-platform tongue. A span under 200 mV is
+rejected. Light is a supporting indicator only — a box opened
 in a dark room is still a lid/reed event, not a light event.
 
 ### Keypad
@@ -104,9 +106,38 @@ channel is known good before the LED is even fitted.
 6. Carry the sealed box normally. `MOTION` records are expected and are **not** a tamper hold:
    at 20 Hz the 120 mg delta is a 0.059 m/s velocity change, which walking exceeds.
 
-## 6. Transfer to the enclosure
+## 6. Transfer to the enclosure (v2)
 
-The printed cradles are **open frames with a 1.0 mm support ledge**, not solid trays, because the
-header pin tails hang about 1.4 mm below these PCBs. Measure the real tails against the 2.4 mm
-clearance before trusting the fit. The reed and LDR brackets are separate solvent-welded parts, so
-their positions can be corrected without reprinting the base.
+The box has **no printed module cradles**: the electronics bay is a flat floor (z = 1.2 mm) with
+**16.0 mm clear height** to the switch platform underside. Stick the modules down on thin foam tape
+or plastic standoffs. The floor plan in `evidence_box.scad` (`floor_plan` view) is only a
+suggestion:
+
+| Module | Suggested floor footprint (x, y mm) | Notes |
+|---|---|---|
+| ESP32-S3 (25.4 × 62.74 mm PCB) | x 10.5..35.9, y 20.56..83.3 | rear-left; USB-C faces the rear wall slot (x 17.2..29.2, z 2.5..9.5) |
+| microSD module | x 40..82, y 44..68 | front-centre, clear of the ribbon landing zone |
+| DS3231 | x 100..138, y 14..36 | front-right |
+| MPU6050 | x 104..126, y 46..63 | right-mid |
+
+Keep-out: the switch pins hang to z = 15.4 mm (**14.2 mm above the floor**) inside the four cup
+footprints (cup x 14..38 and 128..152, y 13.5..22.5 and 63.5..72.5). The ESP32 footprint overlaps
+the rear-left cup: its top header + Dupont plugs must stay below 14.2 mm (12.5 mm assumed — measure
+it). Leave the landing strips x 68..98 at the front and rear edges and x 160.5..164.8 on the right
+clear for the ribbon and reed wires.
+
+Lead routing:
+
+- **Keypad ribbon**: exits the keypad sticker on the lid, passes through the lid's 30 × 4 mm slot
+  (rear y 77..81 by default, front y 5..9 if `ribbon_side = "front"`), then through the matching
+  30 × 7 mm notches in both platforms and the ledge, to the bay. Leave a service loop.
+- **Switch harness**: each switch terminal at the cup ends drops through a 4.4 × 4.0 mm terminal
+  window into the bay; keep ~150 mm of lead on each wire so the switch platform can be lifted out.
+- **Reed leads**: run along the right wall and turn down at x = 162 mm through the
+  x 158..163 (evidence plate) / x 161..164 (switch plate) notches, y 24..38.
+- **LDR module**: glued under the evidence-platform tongue (x 52..66, y 4..35), looking through the
+  10 × 4 mm slot at the front edge (x 54..64, y 3..7). Cable runs down the same side as the ribbon.
+- **LEDs**: push in from inside through the lid bosses (Ø5.1 body, Ø6.0 flange recess); leads go
+  through the ribbon slot region to the bay.
+- **Lid**: closes with four M3 × 6 pan-head screws into 2.5 mm pilot holes in the corner bosses;
+  the lip locates in the base with 0.3 mm clearance.
