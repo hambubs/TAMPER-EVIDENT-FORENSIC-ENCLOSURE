@@ -22,7 +22,7 @@ shows the live serial state.
 
 | Deliverable | Where |
 |---|---|
-| Enclosure (design, geometry, assembly) | `REPORT.docx`, section 5, and `images/` |
+| Enclosure (design, geometry, assembly) | `REPORT.docx`, section 5, and `images/` (three-part hinged box with floor locating rails and rear USB-C service port) |
 | Firmware (sensing, sensor fusion, custody state machine, hash chain) | `firmware/main.cpp` |
 | Offline verifier (integrity and rollback check) | `verify.py` |
 | Host dashboard (live serial view) | `dashboard.py`, `static/index.html` |
@@ -33,11 +33,11 @@ shows the live serial state.
 ```
  sensors ──► ESP32-S3 sensor fusion ──► SHA-256 hash chain + HMAC-SHA256 ──► microSD /custody.csv
  (reed, LDR, 4 corner switches,         custody state machine                         │
-  IMU, RTC, keypad)                              │                                   ▼
-                                                 │                         NVS anchor (seq, hash)
-                                                 │                                   │
-                                                 ▼                                   ▼
-                                      dashboard.py (serial, diagnostic)      verify.py (offline)
+  IMU, RTC, 4x4 keypad)                              │                                   ▼
+                                                  │                         NVS anchor (seq, hash)
+                                                  │                                   │
+                                                  ▼                                   ▼
+                                       dashboard.py (serial, diagnostic)      verify.py (offline)
 ```
 
 1. **Sensing.** Each physical quantity is measured by a different principle.
@@ -49,19 +49,23 @@ shows the live serial state.
    - Motion — MPU6050-compatible IMU at I²C `0x69`, polled at 20 Hz. Motion records are
      rate-limited and ordinary carrying does not latch a hold.
    - Time — DS3231 RTC at I²C `0x68`; a lost-power flag is logged.
-   - Intent — 12-key keypad (rows 14–17, columns 2/18/21) for A/B/admin PINs and handover actions.
+   - Intent — **4×4 keypad** (rows GPIO14/15/16/17, columns GPIO2/18/21/7) for A/B/admin PINs and handover actions.
+
 2. **Sensor fusion and custody logic.** The firmware fuses the sensors into one custody state:
    a handover is opened by a PIN, lid and evidence transitions are only accepted as
    `*_AUTHORIZED` events during that handover, and every state change is written as an event row.
    Hold reasons are stored in NVS so they survive reboot with their cause; 3 wrong PINs start a
    60 s lockout.
+
 3. **Logging.** Every microSD row has 18 fields:
    `seq,boot_count,uptime_ms,utc,event,actor,custody_from,custody_to,lid,evidence_present,light_mv,ax,ay,az,reset_reason,prev_hash,entry_hash,hmac`
    with `entry_hash = SHA256("DFIS2|" + first 16 fields)`, row 1 seeded from
    `SHA256("DFIS-26MSDFR022-GENESIS-v2")`, and `hmac = HMAC-SHA256(key, entry_hash)`.
    Each append also checkpoints `(seq, entry_hash)` in ESP32 NVS.
+
 4. **Verification.** `verify.py` recomputes the chain and HMAC offline and compares the result with
    the NVS anchor — the device never has to be trusted.
+
 5. **Dashboard.** `dashboard.py` reads the serial diagnostics at 115200 baud, fuses them into one
    live state and serves a browser UI (`static/index.html`, default
    `http://127.0.0.1:8765`). It shows lid reed, evidence mask, light breach/LDR mV, motion class,
@@ -69,29 +73,182 @@ shows the live serial state.
    static, relative gyro yaw — not a compass heading). It is a bench tool, not part of the evidence
    chain.
 
-## Quick start
+## Hardware Pin Map
+
+### USB-C Service Port
+| Function | Pin | Notes |
+|---|---|---|
+| UART TX (CH343) | GPIO43 | ESP32-S3 USB CDC (Serial) |
+| UART RX (CH343) | GPIO44 | ESP32-S3 USB CDC (Serial) |
+| Keypad Col 4 | GPIO7 | 4th column for 4×4 matrix |
+
+### Sensors & Actuators
+| Function | Pin | Notes |
+|---|---|---|
+| Green LED | GPIO4 | |
+| Reed switch (lid) | GPIO5 | LOW = closed (magnet present) |
+| LDR AO (GL5528) | GPIO6 | 12-bit ADC, 3.3 V reference |
+| Evidence SW1 (corner 1) | GPIO42 | INPUT_PULLUP, LOW = pressed |
+| Evidence SW2 (corner 2) | GPIO41 | INPUT_PULLUP, LOW = pressed |
+| Evidence SW3 (corner 3) | GPIO40 | INPUT_PULLUP, LOW = pressed |
+| Evidence SW4 (corner 4) | GPIO39 | INPUT_PULLUP, LOW = pressed |
+| I²C SDA | GPIO8 | DS3231 (0x68) + MPU6050 (0x69) |
+| I²C SCL | GPIO9 | |
+| SD CS | GPIO10 | SPI microSD |
+| SD MOSI | GPIO11 | |
+| SD SCK | GPIO12 | |
+| SD MISO | GPIO13 | |
+| Red LED | GPIO47 | |
+| Buzzer | GPIO48 | Disabled by default (`ENABLE_BUZZER=false`) |
+| Keypad Col 4 | GPIO7 | Shared with USB-C service port |
+
+### Keypad 4×4 Matrix
+| Row / Col | Col 0 (GPIO2) | Col 1 (GPIO18) | Col 2 (GPIO21) | Col 3 (GPIO7) |
+|---|---|---|---|---|
+| **Row 0 (GPIO14)** | `1` | `2` | `3` | `A` |
+| **Row 1 (GPIO15)** | `4` | `5` | `6` | `B` |
+| **Row 2 (GPIO16)** | `7` | `8` | `9` | `C` |
+| **Row 3 (GPIO17)** | `*` | `0` | `#` | `D` |
+
+- **Scan method:** Rows driven LOW (OUTPUT), columns read with INPUT_PULLUP
+- **Debounce:** 50 ms, scan period 25 ms
+- **Keys used:** `0–9` for PIN entry, `#` = submit/confirm, `*` = start handover / cancel, `A/B/C/D` reserved
+
+## Serial Commands (CH343 UART @ 115200)
+
+| Command | Purpose |
+|---|---|
+| `TIME <unix_epoch>` | Set RTC from host (e.g., `TIME 1734950400`) |
+| `STATUS` | Print fused state: STATE, HOLD, CUSTODIAN, SEQ, LID, EVIDENCE, MASK, LIGHT, LDR_CAL, LOG |
+| `PINS` | Raw pin diagnostics: REED, LID, LDR_MV, LDR_CAL, LDR_DIR, EVIDENCE_MASK, MPU, RTC, LOG |
+| `MPU` | IMU status: OK, MG XYZ, DELTA_MG, thresholds |
+| `LDR DARK` | Capture dark reference (median of 21 samples), persist to NVS |
+| `LDR LIGHT` | Capture bright reference (median of 21 samples), persist to NVS |
+| `LDR APPLY` | Recompute thresholds from stored DARK/LIGHT; persist if span ≥ 200 mV |
+| `LDR STATUS` | Print current mV, stored refs, span, calibration state, ON/OFF thresholds |
+| `I2CSCAN` | Scan I²C bus, list all ACKing addresses |
+| `HEALTH` | One-line health: REED, LDR_MV, LDR_CAL, RTC, MPU, SD, KEYPAD, EVIDENCE_MASK, LOG |
+| `ANCHORJSON` | Print `{"seq":N,"entry_hash":"..."}` for `verify.py --anchor-json` |
+| `EXPORT` | Stream entire `custody.csv` to serial (for capture) |
+| `KPTEST` | Diagnostic: drive each row, print all 4 column readings |
+| `KPTEST2` | Transpose: drive columns, read rows |
+| `KPTEST3` | Monitor all 8 keypad GPIOs as INPUT_PULLUP |
+| `KPTEST4` | Diagnostic style (stage06): drive rows LOW, read cols with debounce |
+| `KPTEST5` | Transpose of KPTEST4: drive cols LOW, read rows |
+
+### LDR Calibration Procedure
+1. Close lid in darkness → send `LDR DARK`
+2. Open lid under target lighting → send `LDR LIGHT`
+3. Send `LDR APPLY` — computes `ON` (75%) and `OFF` (55%) thresholds, persists to NVS
+4. Verify with `LDR STATUS` — `CAL=1` means enforced; `SPAN` must be ≥ 200 mV
+
+**UNVERIFIED:** The GL5528 module AO polarity (whether resistance increases or decreases with light) is not known until measured; the firmware handles both by comparing DARK vs LIGHT and setting direction automatically.
+
+## Custody Flow Quick-Start
+
+### 1. Provision (first boot, or after NVS clear)
+```
+# Device boots to PROVISIONING (green LED off, red LED off)
+# Ensure: lid CLOSED, evidence FULLY seated (4 corners), log healthy
+# Enter ADMIN PIN (default 999999) on keypad → press #
+# State: SEALED (green LED on)
+```
+
+### 2. Sender Handover (transfer from current custodian to receiver)
+```
+# Current custodian (A or B) initiates:
+*                         # start handover (SENDER_AUTH, 60 s window)
+<sender PIN> #            # e.g., 111111# for A, 222222# for B
+# State: RECEIVER_AUTH (60 s window)
+
+# Receiver authenticates:
+<receiver PIN> #          # other party's PIN
+# State: AUTHORIZED_SEALED (60 s window)
+```
+
+### 3. Receiver Opening & Closing
+```
+# Receiver opens lid:
+# Lid OPEN → LID_OPEN_AUTHORIZED logged
+# State: AUTHORIZED_OPEN (60 s window)
+
+# Receiver closes lid:
+# Lid CLOSED → LID_CLOSED_PENDING logged
+# State: CLOSED_PENDING_CONFIRM (60 s window)
+```
+
+### 4. Confirm Custody Transfer
+```
+# Receiver confirms transfer:
+#                           # CUSTODY_COMMIT logged
+# State: SEALED (new custodian = receiver)
+```
+
+### 5. Cancel / Timeout
+- `*` during SENDER_AUTH / RECEIVER_AUTH / AUTHORIZED_SEALED → `TRANSFER_CANCEL`, back to SEALED
+- Any state timeout (60 s) → `AUTH_OR_TRANSFER_TIMEOUT` or `TRANSFER_INCOMPLETE` → back to SEALED or HOLD
+
+### 6. Recovery Hold (tamper / fault)
+- Any unauthorized lid/evidence/light event → `RECOVERY_HOLD` (red LED on)
+- Requires ADMIN PIN (`999999#`) + stable closed+present to clear → `ADMIN_ACK` → SEALED
+- 3 failed PIN attempts → 60 s `LOCKOUT_START`
+
+## Dashboard Usage
 
 ```powershell
-# firmware
-copy firmware\secrets.example.h firmware\secrets.h   # then edit locally; secrets.h is git-ignored
-cd firmware
-pio run -e esp32-s3-devkitc-1
-
-# offline verifier: exported log + 64-hex HMAC key + NVS anchor JSON
-python verify.py custody.csv --key-hex <64 hex characters> --anchor-json anchor.json
-
-# live dashboard (bench only)
+# Install dependencies
 pip install -r requirements.txt
-python dashboard.py --port COM6
-# or without hardware, synthetic demo stream:
+
+# Live dashboard (serial COM6, HTTP 8765)
+python dashboard.py --port COM6 --http 8765
+
+# Demo mode (no hardware, synthetic tilt stream)
 python dashboard.py --demo --http 8765
 ```
 
-## Repository layout
+Open browser at `http://127.0.0.1:8765`. The UI shows:
+- **Enclosure orientation** — 3D box with roll/pitch/yaw (gravity static tilt + gyro-relative yaw)
+- **Fused sensor state** — MPU accel/gyro, motion class, RTC, light breach, LDR mV/span, reed, evidence switches, LDR calibration, keypad, MPU identity, SD/LEDs
+- **Recent serial output** — diagnostic log (not hash-chained)
+
+**Orientation notes:**
+- Roll/pitch use gravity while static gate passes (MOTION_CLASS=STABLE, |a| 800–1250 mg)
+- During handling all three axes are gyro-propagated (not gravity-verified)
+- Yaw is integrated from raw gyro and zeroed during stationary calibration — **relative yaw, drifts, not a compass heading**
+- WHO_AM_I=0x74 module; gyro scale 131 LSB/(°/s) is MPU-6050 register-map assumption (**UNVERIFIED**)
+
+## Offline Verification
+
+```powershell
+# Export log from device: send EXPORT command over serial, capture to custody.csv
+# Get anchor: send ANCHORJSON command, save as anchor.json
+# Get HMAC key: from NVS (or secrets.h if known)
+
+python verify.py custody.csv --key-hex <64 hex characters> --anchor-json anchor.json
+```
+
+**verify.py arguments:**
+| Argument | Required | Description |
+|---|---|---|
+| `log` | Yes | Path to `custody.csv` |
+| `--key-hex` | No | 64-hex-char HMAC key (32 bytes) |
+| `--anchor-json` | No | JSON file with `{"seq": N, "entry_hash": "..."}` |
+| `--json` | No | Machine-readable JSON output |
+
+**Exit codes:** `0` = PASS, `1` = FAIL (with failure details in JSON)
+
+**What it checks:**
+- Sequential sequence numbers (no gaps)
+- Hash chain continuity (`prev_hash` links)
+- Entry hash recomputation (`SHA256("DFIS2|" + prefix)`)
+- HMAC verification (if key provided)
+- Anchor match (if provided) — detects rollback/truncation
+
+## Repository Layout
 
 ```
 README.md  REPORT.docx  LICENSE  requirements.txt
-firmware/  main.cpp  platformio.ini  secrets.example.h
+firmware/  main.cpp  platformio.ini  secrets.example.h  secrets.h (git-ignored)
 verify.py  dashboard.py  static/index.html
 images/    architecture.png  assembly.png  assembly_open.png  rear_view.png
            open_view.png  exploded.png  assembly_animation.gif  dashboard.png

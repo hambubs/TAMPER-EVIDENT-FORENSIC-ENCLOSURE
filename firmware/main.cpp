@@ -3,7 +3,7 @@
 #include <SPI.h>
 #include <SD.h>
 #include <Preferences.h>
-#include <Keypad.h>
+// #include <Keypad.h>  // removed — using diagnostic-proven row-drive/col-read scan
 #include <RTClib.h>
 #include <WiFi.h>
 #include <time.h>
@@ -13,6 +13,11 @@
 #include <mbedtls/sha256.h>
 #include <mbedtls/md.h>
 #include "secrets.h"
+
+// On ESP32-S3 with ARDUINO_USB_CDC_ON_BOOT=1, `Serial` binds to the native
+// USB CDC port, not UART0. The CH343 bridge (COM6) is on UART0 = Serial0.
+// Remap so all console/status output goes to COM6, matching the diagnostics.
+#define Serial Serial0
 
 // ------------------------- pin map: see README.md / REPORT.docx --------------
 // The MPU6050 interrupt is deliberately unused: the accelerometer is polled at
@@ -33,6 +38,7 @@ constexpr uint8_t PIN_SD_SCK = 12;
 constexpr uint8_t PIN_SD_MISO = 13;
 constexpr uint8_t PIN_RED_LED = 47;
 constexpr uint8_t PIN_BUZZER = 48;
+constexpr uint8_t PIN_KP_COL4 = 7;      // 4th column for 4x4 keypad
 constexpr bool ENABLE_BUZZER = false; // enable only after confirming GPIO48 is free
 
 constexpr uint32_t AUTH_WINDOW_MS = 60000;
@@ -163,17 +169,34 @@ uint32_t lastMpuLivePrint = 0;
 void onMotion();
 void onLightChanged(bool breach);
 
-const byte ROWS = 4;
-const byte COLS = 3;
-char keymap[ROWS][COLS] = {
-  {'1', '2', '3'},
-  {'4', '5', '6'},
-  {'7', '8', '9'},
-  {'*', '0', '#'}
+// Keypad: diagnostic-proven scan — drive rows LOW, read cols with pull-up
+constexpr uint8_t KP_ROWS[4] = {14, 15, 16, 17};
+constexpr uint8_t KP_COLS[4] = {2, 18, 21, 7};  // 4 columns for 4x4 keypad
+constexpr char KP_KEYS[4][4] = {
+  {'1', '2', '3', 'A'},
+  {'4', '5', '6', 'B'},
+  {'7', '8', '9', 'C'},
+  {'*', '0', '#', 'D'}
 };
-byte rowPins[ROWS] = {14, 15, 16, 17};
-byte colPins[COLS] = {2, 18, 21};
-Keypad keypad = Keypad(makeKeymap(keymap), rowPins, colPins, ROWS, COLS);
+char kpActiveKey = 0;
+char kpCandidateKey = 0;
+uint32_t kpCandidateSince = 0;
+uint32_t kpLastScan = 0;
+constexpr uint32_t KP_SCAN_MS = 25;
+constexpr uint32_t KP_DEBOUNCE_MS = 50;
+
+char scanKeypad() {
+  char found = 0;
+  for (uint8_t r = 0; r < 4; ++r) {
+    digitalWrite(KP_ROWS[r], LOW);
+    delayMicroseconds(200);
+    for (uint8_t c = 0; c < 4; ++c) {
+      if (digitalRead(KP_COLS[c]) == LOW) found = KP_KEYS[r][c];
+    }
+    digitalWrite(KP_ROWS[r], HIGH);
+  }
+  return found;
+}
 
 const char* roleString(char role) {
   if (role == 'A') return "A";
@@ -943,31 +966,39 @@ void submitPin() {
 }
 
 void pollKeypad() {
-  char key = keypad.getKey();
-  if (!key) return;
-  keypadReady = true;
+  uint32_t nowMs = millis();
+  if (nowMs - kpLastScan < KP_SCAN_MS) return;
+  kpLastScan = nowMs;
 
-  if (key >= '0' && key <= '9') {
-    if ((state == PROVISIONING || state == SENDER_AUTH || state == RECEIVER_AUTH || state == RECOVERY_HOLD) && pinBuffer.length() < 6) {
-      pinBuffer += key;
-    }
-    return;
+  char reading = scanKeypad();
+  if (reading != kpCandidateKey) {
+    kpCandidateKey = reading;
+    kpCandidateSince = nowMs;
   }
-
-  if (key == '#') {
-    if (state == CLOSED_PENDING_CONFIRM) confirmCustody();
-    else submitPin();
-    return;
-  }
-
-  if (key == '*') {
-    if (state == SEALED) startHandover();
-    else if (state == SENDER_AUTH || state == RECEIVER_AUTH || state == AUTHORIZED_SEALED) {
-      logSimple("TRANSFER_CANCEL");
-      state = SEALED;
-      pinBuffer = "";
+  if (kpCandidateKey != kpActiveKey && nowMs - kpCandidateSince >= KP_DEBOUNCE_MS) {
+    kpActiveKey = kpCandidateKey;
+    if (kpActiveKey) {
+      keypadReady = true;
+      char key = kpActiveKey;
+      if (key >= '0' && key <= '9') {
+        if ((state == PROVISIONING || state == SENDER_AUTH || state == RECEIVER_AUTH || state == RECOVERY_HOLD) && pinBuffer.length() < 6) {
+          pinBuffer += key;
+        }
+      } else if (key == '#') {
+        if (state == CLOSED_PENDING_CONFIRM) confirmCustody();
+        else submitPin();
+      } else if (key == '*') {
+        if (state == SEALED) startHandover();
+        else if (state == SENDER_AUTH || state == RECEIVER_AUTH || state == AUTHORIZED_SEALED) {
+          logSimple("TRANSFER_CANCEL");
+          state = SEALED;
+          pinBuffer = "";
+        } else {
+          pinBuffer = "";
+        }
+      }
     } else {
-      pinBuffer = "";
+      // key released
     }
   }
 }
@@ -1078,6 +1109,151 @@ void pollSerial() {
     if (!file) { Serial.println("EXPORT_FAILED"); return; }
     while (file.available()) Serial.write(file.read());
     file.close();
+  } else if (command == "KPTEST") {
+    Serial.println("KPTEST: driving each row LOW, reading cols...");
+    for (uint8_t r = 0; r < 4; ++r) {
+      digitalWrite(KP_ROWS[r], LOW);
+      delayMicroseconds(200);
+      Serial.print("  Row ");
+      Serial.print(r);
+      Serial.print(" (GPIO");
+      Serial.print(KP_ROWS[r]);
+      Serial.print("): ");
+      for (uint8_t c = 0; c < 4; ++c) {
+        int val = digitalRead(KP_COLS[c]);
+        Serial.print(" C");
+        Serial.print(c);
+        Serial.print("(GPIO");
+        Serial.print(KP_COLS[c]);
+        Serial.print(")=");
+        Serial.print(val);
+        Serial.print(" ");
+      }
+      Serial.println();
+      digitalWrite(KP_ROWS[r], HIGH);
+    }
+  } else if (command == "KPTEST2") {
+    Serial.println("KPTEST2: transpose — drive cols LOW, read rows...");
+    for (uint8_t c = 0; c < 4; ++c) {
+      pinMode(KP_COLS[c], OUTPUT);
+      digitalWrite(KP_COLS[c], LOW);
+      delayMicroseconds(200);
+      Serial.print("  Col ");
+      Serial.print(c);
+      Serial.print(" (GPIO");
+      Serial.print(KP_COLS[c]);
+      Serial.print("): ");
+      for (uint8_t r = 0; r < 4; ++r) {
+        int val = digitalRead(KP_ROWS[r]);
+        Serial.print(" R");
+        Serial.print(r);
+        Serial.print("(GPIO");
+        Serial.print(KP_ROWS[r]);
+        Serial.print(")=");
+        Serial.print(val);
+        Serial.print(" ");
+      }
+      Serial.println();
+      pinMode(KP_COLS[c], INPUT_PULLUP);
+    }
+  } else if (command == "KPTEST3") {
+    Serial.println("KPTEST3: monitoring all 8 keypad GPIOs as INPUT_PULLUP...");
+    Serial.println("Press keys on the keypad. Any pin going LOW will be reported.");
+    Serial.println("Send any character to stop.");
+    // Temporarily set all 8 pins as INPUT_PULLUP
+    uint8_t allPins[8] = {14, 15, 16, 17, 2, 18, 21, 7};
+    for (uint8_t p : allPins) pinMode(p, INPUT_PULLUP);
+    uint32_t lastPrint = 0;
+    while (!Serial.available()) {
+      uint32_t now = millis();
+      for (uint8_t p : allPins) {
+        if (digitalRead(p) == LOW) {
+          Serial.print("GPIO ");
+          Serial.print(p);
+          Serial.println(" = LOW (key pressed!)");
+          delay(200); // debounce
+        }
+      }
+      if (now - lastPrint >= 2000) {
+        Serial.print("."); // heartbeat
+        lastPrint = now;
+      }
+      delay(10);
+    }
+    // Restore keypad pin modes
+    for (uint8_t c : KP_COLS) pinMode(c, INPUT_PULLUP);
+    for (uint8_t r : KP_ROWS) { pinMode(r, OUTPUT); digitalWrite(r, HIGH); }
+    Serial.readString(); // consume the stop character
+    Serial.println("\nKPTEST3 stopped. Keypad modes restored.");
+  } else if (command == "KPTEST4") {
+    Serial.println("KPTEST4: diagnostic style - drive rows LOW, read cols (like stage06)...");
+    Serial.println("Press keys. Send any char to stop.");
+    // Drive rows as OUTPUT HIGH (idle), cols as INPUT_PULLUP
+    for (uint8_t r : KP_ROWS) { pinMode(r, OUTPUT); digitalWrite(r, HIGH); }
+    for (uint8_t c : KP_COLS) pinMode(c, INPUT_PULLUP);
+    uint32_t lastPrint = 0;
+    while (!Serial.available()) {
+      for (uint8_t r = 0; r < 4; ++r) {
+        digitalWrite(KP_ROWS[r], LOW);
+        delayMicroseconds(200);
+        for (uint8_t c = 0; c < 4; ++c) {
+          if (digitalRead(KP_COLS[c]) == LOW) {
+            Serial.print("KEY: Row ");
+            Serial.print(r);
+            Serial.print("(GPIO");
+            Serial.print(KP_ROWS[r]);
+            Serial.print(") + Col ");
+            Serial.print(c);
+            Serial.print("(GPIO");
+            Serial.print(KP_COLS[c]);
+            Serial.println(") pressed!");
+            delay(200); // debounce
+          }
+        }
+        digitalWrite(KP_ROWS[r], HIGH);
+      }
+      if (millis() - lastPrint >= 2000) {
+        Serial.print(".");
+        lastPrint = millis();
+      }
+      delay(10);
+    }
+    Serial.readString();
+    Serial.println("\nKPTEST4 stopped.");
+  } else if (command == "KPTEST5") {
+    Serial.println("KPTEST5: transpose - drive cols LOW, read rows...");
+    Serial.println("Press keys. Send any char to stop.");
+    for (uint8_t c : KP_COLS) pinMode(c, OUTPUT);
+    for (uint8_t r : KP_ROWS) pinMode(r, INPUT_PULLUP);
+    uint32_t lastPrint = 0;
+    while (!Serial.available()) {
+      for (uint8_t c = 0; c < 4; ++c) {
+        digitalWrite(KP_COLS[c], LOW);
+        delayMicroseconds(200);
+        for (uint8_t r = 0; r < 4; ++r) {
+          if (digitalRead(KP_ROWS[r]) == LOW) {
+            Serial.print("KEY: Col ");
+            Serial.print(c);
+            Serial.print("(GPIO");
+            Serial.print(KP_COLS[c]);
+            Serial.print(") + Row ");
+            Serial.print(r);
+            Serial.print("(GPIO");
+            Serial.print(KP_ROWS[r]);
+            Serial.println(") pressed!");
+            delay(200);
+          }
+        }
+        digitalWrite(KP_COLS[c], HIGH);
+      }
+      if (millis() - lastPrint >= 2000) {
+        Serial.print(".");
+        lastPrint = millis();
+      }
+      delay(10);
+    }
+    Serial.readString();
+    Serial.println("\nKPTEST5 stopped.");
   }
 }
 
@@ -1092,6 +1268,9 @@ void setup() {
   if (ENABLE_BUZZER) pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_REED, INPUT_PULLUP);
   for (uint8_t pin : EVIDENCE_PINS) pinMode(pin, INPUT_PULLUP);
+  // Keypad: diagnostic scan — cols INPUT_PULLUP, rows OUTPUT HIGH
+  for (uint8_t c : KP_COLS) pinMode(c, INPUT_PULLUP);
+  for (uint8_t r : KP_ROWS) { pinMode(r, OUTPUT); digitalWrite(r, HIGH); }
   analogReadResolution(12);
 
   prefs.begin("custody", false);
