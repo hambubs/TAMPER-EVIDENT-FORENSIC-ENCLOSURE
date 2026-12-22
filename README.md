@@ -23,7 +23,6 @@ shows the live serial state.
 | Firmware (sensing, sensor fusion, custody state machine, hash chain) | `firmware/main.cpp` |
 | Offline verifier (integrity and rollback check) | `verify.py` |
 | Host dashboard (live serial view) | `dashboard.py`, `static/index.html` |
-| Demonstration log and anchor | `demo_custody.csv`, `demo_anchor.json`, `demo_tampered.csv` |
 | Licence | `LICENSE` (MIT) |
 
 ## How everything works together
@@ -75,12 +74,8 @@ copy firmware\secrets.example.h firmware\secrets.h   # then edit locally; secret
 cd firmware
 pio run -e esp32-s3-devkitc-1
 
-# offline verifier
-python verify.py demo_custody.csv --key-hex 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f --anchor-json demo_anchor.json
-# PASS_WITH_SD_AHEAD: 5 valid record(s) beyond anchor
-
-python verify.py demo_tampered.csv --key-hex 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f --anchor-json demo_anchor.json
-# ok=false, hash_mismatch at line 1
+# offline verifier: exported log + 64-hex HMAC key + NVS anchor JSON
+python verify.py custody.csv --key-hex <64 hex characters> --anchor-json anchor.json
 
 # live dashboard (bench only)
 pip install -r requirements.txt
@@ -89,17 +84,13 @@ python dashboard.py --port COM6
 python dashboard.py --demo --http 8765
 ```
 
-The demo key above is for demonstration only and is not a production credential.
-
 ## Repository layout
 
 ```
 README.md  REPORT.docx  LICENSE  requirements.txt
 firmware/  main.cpp  platformio.ini  secrets.example.h
 verify.py  dashboard.py  static/index.html
-demo_custody.csv  demo_anchor.json  demo_tampered.csv
-images/    architecture.png  assembly.png  open_view.png  exploded.png
-           demo_custody_timeline.png  dashboard.png
+images/    architecture.png  assembly.png  open_view.png  exploded.png  dashboard.png
 ```
 
 ## Licence
