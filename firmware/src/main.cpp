@@ -121,6 +121,8 @@ const char roleLetters[3] = {'A', 'B', 'M'};
 uint32_t nextSeq = 1;
 uint32_t bootCount = 0;
 String previousHash;
+bool sdHealthy = false;
+bool keypadReady = false;
 bool logHealthy = true;
 bool rtcHealthy = true;
 uint8_t authFailures = 0;
@@ -943,6 +945,7 @@ void submitPin() {
 void pollKeypad() {
   char key = keypad.getKey();
   if (!key) return;
+  keypadReady = true;
 
   if (key >= '0' && key <= '9') {
     if ((state == PROVISIONING || state == SENDER_AUTH || state == RECEIVER_AUTH || state == RECOVERY_HOLD) && pinBuffer.length() < 6) {
@@ -1055,12 +1058,19 @@ void pollSerial() {
                   (ldrDarkMv < 0 || ldrBrightMv < 0) ? -1 : abs(ldrBrightMv - ldrDarkMv),
                   ldrOnMv, ldrOffMv, ldrLightDirection);
   } else if (command == "LDR STATUS") {
-    Serial.printf("LDR_MV=%d DARK=%d LIGHT=%d SPAN=%d CAL=%d ON=%d OFF=%d DIR=%d\n",
-                  analogReadMilliVolts(PIN_LDR), ldrDarkMv, ldrBrightMv,
+    Serial.printf("LDR_MV=%lu DARK=%d LIGHT=%d SPAN=%d CAL=%d ON=%d OFF=%d DIR=%d\n",
+                  (unsigned long)analogReadMilliVolts(PIN_LDR), ldrDarkMv, ldrBrightMv,
                   (ldrDarkMv < 0 || ldrBrightMv < 0) ? -1 : abs(ldrBrightMv - ldrDarkMv),
                   ldrCalibrated ? 1 : 0, ldrOnMv, ldrOffMv, ldrLightDirection);
   } else if (command == "I2CSCAN") {
     printI2cScan();
+  } else if (command == "HEALTH") {
+    uint8_t mask = readEvidenceMask();
+    Serial.printf("HEALTH REED=%d LDR_MV=%lu LDR_CAL=%d RTC=%d MPU=%d SD=%d KEYPAD=%d EVIDENCE_MASK=0x%02X LOG=%s\n",
+                  (int)readLid(), (unsigned long)analogReadMilliVolts(PIN_LDR),
+                  ldrCalibrated ? 1 : 0, rtcHealthy ? 1 : 0, mpuHealthy ? 1 : 0,
+                  sdHealthy ? 1 : 0, keypadReady ? 1 : 0, mask,
+                  logHealthy ? "OK" : "FAULT");
   } else if (command == "ANCHORJSON") {
     Serial.println("{\"seq\":" + String(nextSeq - 1) + ",\"entry_hash\":\"" + previousHash + "\"}");
   } else if (command == "EXPORT") {
@@ -1073,6 +1083,9 @@ void pollSerial() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.println("BOOT_HELLO 26MSDFR022");
+  Serial.printf("CHIP_REV=%u RESET=%d\n", (unsigned)ESP.getChipRevision(), (int)esp_reset_reason());
+  Serial.flush();
   delay(500);
   pinMode(PIN_RED_LED, OUTPUT);
   pinMode(PIN_GREEN_LED, OUTPUT);
@@ -1105,7 +1118,8 @@ void setup() {
   }
 
   SPI.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
-  if (!SD.begin(PIN_SD_CS)) enterLogFault("SD_BEGIN_FAILED");
+  sdHealthy = SD.begin(PIN_SD_CS);
+  if (!sdHealthy) enterLogFault("SD_BEGIN_FAILED");
   if (!rtcHealthy) enterLogFault("RTC_NOT_FOUND");
   if (rtcHealthy && rtc.lostPower()) logSimple("RTC_LOST_POWER");
 

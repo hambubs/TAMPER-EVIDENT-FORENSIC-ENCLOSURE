@@ -82,6 +82,7 @@ gyro integration. Yaw is not compass-derived and drifts.
 | `hardware/` | Wiring, measurement, printing and enclosure-report documents; three assembly PNGs |
 | `verify/` | Offline SHA-256/HMAC verifier and a deterministic demonstration log |
 | `interface/` | USB serial dashboard and static web page |
+| `REPORT.md` | Technical report: design, verification evidence, limitations |
 | `README.md` | Project overview |
 | `LICENSE` | MIT licence |
 

@@ -9,7 +9,7 @@
 |---|---|
 | ADXL345 / EOLR network | MPU6050-compatible IMU; plain reed contact |
 | Parallel/series evidence chain | Four independent corner switches |
-| Internal battery | No internal power bank; rear USB-C for ESP32 only |
+| Internal battery | No internal power bank; rear 2-pin JST-XH power feedthrough for ESP32 only (no USB path) |
 | External LDR divider | Fitted 4-pin GL5528 module `AO` output |
 
 ## 2. Scope and safety

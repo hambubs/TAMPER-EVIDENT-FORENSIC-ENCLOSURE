@@ -21,13 +21,16 @@ no parallel switch pair.**
 
 Pick **one** of these, never both.
 
-**A. USB-C through the rear inlet (normal operation)**
+**A. External 5 V supply through the rear power feedthrough (normal operation)**
 ```text
-External USB supply → rear USB-C inlet → ESP32-S3
-ESP32 3V3 → 3.3 V rail          ESP32 GND → GND rail
+External 5 V supply → 2-pin JST-XH plug → rear feedthrough slot (x centre 23.2, z 2.5..10.5)
+JST pin 1 → ESP32-S3 `5V` pin        JST pin 2 → GND rail
+ESP32 3V3 → 3.3 V rail
 ```
-The board's `5V` pin measured **59 mV** on USB power: it is **not** a 5 V output on this clone.
-Do not power the SD card or anything else from it.
+The feedthrough is a **12 × 8 mm slot that only a 2-pin JST-XH plug can pass**: no USB plug can
+mate, so the sealed box has no data path. The board's `5V` pin measured **59 mV** on USB power:
+it is **not** a 5 V output on this clone, so nothing else is powered from it. Seal the slot
+around the leads with epoxy at handover and inspect the seal at unsealing.
 
 **B. Single external 5 V module, USB-C cable disconnected**
 ```text
@@ -139,9 +142,13 @@ does not calibrate `AO`. After the module is glued under the evidence-platform t
 ## Mechanical notes that affect wiring
 
 - **Reed holder** (`reed_holder_print`) is a separate printed part, acetone solvent-welded flat
-  to the right inner wall so the reed channel centre sits at x = 158 mm, directly under the lid
-  magnet. Dress the two leads out through the open channel ends and down at x = 162 mm through
-  the notches in both platforms; do not bend them at the glass seal.
+  to the **front inner wall at x 26..44, y 1.2..7.9** (reed channel centre x = 35, z 49.0..53.0,
+  under the lid magnet boss x 23..47, face z = 53.8; the 1.2 mm face-to-glass gap is UNVERIFIED
+  until the pull-in is measured, and the reed centre sits 1.0 mm behind the magnet centre).
+  Dress both leads out of the open channel end at x = 44, run them at z 50..52 along y ~9
+  (above the evidence top z = 47.6), and drop them through the **front ribbon notch (x 68..98)**
+  shared with the keypad ribbon (21 mm ribbon + 2 x 1.2 mm leads <= 30 mm slot). Do not bend
+  the leads at the glass seal.
 - **LDR module** is glued under the evidence-platform tongue, sensor facing the 10 × 4 mm slot at
   the front edge. Solder wires directly or use a right-angle header: the switch-platform frame is
   only **12.0 mm below the tongue at rest** and 10.0 mm at full 2.0 mm travel, so the module plus
@@ -153,5 +160,13 @@ does not calibrate `AO`. After the module is glued under the evidence-platform t
 - **Bay**: flat floor, no printed cradles; the ESP32 and the SD/RTC/MPU modules sit on the floor
   on foam tape or standoffs. Clear height is **16.0 mm** (switch pin tips hang to 14.2 mm above the
   floor inside the cup footprints). Measure the real header + plug stack against that.
-- The rear USB-C slot (12 × 7 mm, x centre 23.2 mm) is for the **ESP32 supply only**. The evidence
-  phone never connects.
+- The rear power feedthrough (12 × 8 mm, x centre 23.2 mm, z 2.5..10.5) is for the **ESP32 supply
+  only**, via a 2-pin JST-XH plug. No USB plug can pass, so the evidence phone never connects and
+  no serial data can enter the sealed box; bench serial happens on the breadboard before sealing.
+- **Hinge**: four 12 mm knuckles at the rear-right (x 108.8..158, 2.05 mm bore), pinned with
+  1.75 mm nominal filament (actual diameter UNVERIFIED - confirm with `hinge_coupon` first);
+  trim the pin flush and wick CA into both bore ends so the lid cannot be pinned out.
+- **LDR light path**: the sensor looks up through the 10 × 4 mm slot (x 54..64, y 3..7) in the
+  evidence plate. There is deliberately **no hole in the lid**: a lid hole would leak light while
+  closed and invert the lid-open signal. The LDR module wires drop through the dedicated notch
+  at x 55..63 in the switch plate and ledge.
