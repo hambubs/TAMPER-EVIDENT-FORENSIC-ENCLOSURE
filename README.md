@@ -11,8 +11,10 @@ shows the live serial state.
 
 ![Architecture](images/architecture.png)
 ![Assembly](images/assembly.png)
+![Open lid](images/assembly_open.png)
 ![Open view](images/open_view.png)
 ![Exploded](images/exploded.png)
+![Assembly animation](images/assembly_animation.gif)
 ![Dashboard](images/dashboard.png)
 
 ## Deliverables
@@ -90,7 +92,8 @@ python dashboard.py --demo --http 8765
 README.md  REPORT.docx  LICENSE  requirements.txt
 firmware/  main.cpp  platformio.ini  secrets.example.h
 verify.py  dashboard.py  static/index.html
-images/    architecture.png  assembly.png  open_view.png  exploded.png  dashboard.png
+images/    architecture.png  assembly.png  assembly_open.png  open_view.png
+           exploded.png  assembly_animation.gif  dashboard.png
 ```
 
 ## Licence
