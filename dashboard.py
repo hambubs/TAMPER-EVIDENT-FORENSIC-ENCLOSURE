@@ -12,8 +12,8 @@ Orientation:
     the accelerometer when static. It is not an absolute compass heading.
 
 Usage:
-    python interface/dashboard.py --port COM6
-    python interface/dashboard.py --demo --http 8765
+    python dashboard.py --port COM6
+    python dashboard.py --demo --http 8765
 
 Dependencies: Python 3.10+ and pyserial.
 """

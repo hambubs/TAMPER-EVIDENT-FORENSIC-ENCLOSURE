@@ -14,7 +14,7 @@
 #include <mbedtls/md.h>
 #include "secrets.h"
 
-// ------------------------- pin map: see hardware/WIRING.md -------------------
+// ------------------------- pin map: see README.md / REPORT.docx --------------
 // The MPU6050 interrupt is deliberately unused: the accelerometer is polled at
 // 20 Hz, which is sufficient for a custody logger and removes one wire/failure.
 constexpr uint8_t PIN_GREEN_LED = 4;
