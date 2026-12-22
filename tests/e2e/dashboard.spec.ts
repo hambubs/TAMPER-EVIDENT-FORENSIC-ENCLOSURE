@@ -43,7 +43,7 @@ test.describe.serial('DFIS 26MSDFR022 Dashboard - Live Custody Console', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // Verify page title
-    await expect(page).toHaveTitle('DFIS 26MSDFR022 · Live Custody Console');
+    await expect(page).toHaveTitle('DFIS 26MSDFR022 · Custody Console');
 
     // Verify connection status element exists
     const connectionDot = page.locator('#connectionDot');
@@ -55,7 +55,7 @@ test.describe.serial('DFIS 26MSDFR022 Dashboard - Live Custody Console', () => {
     await expect(page.locator('#port')).toHaveText('COM6');
 
     // Verify stage element exists (value depends on connection state)
-    await expect(page.locator('#stage')).toBeVisible();
+    await expect(page.locator('#stagePill')).toBeVisible();
 
     // Verify all sensor cards exist
     await expect(page.locator('#accel')).toBeVisible();
@@ -112,7 +112,7 @@ test.describe.serial('DFIS 26MSDFR022 Dashboard - Live Custody Console', () => {
 
     // Stage may still be NO_DATA if firmware hasn't sent STAGE line yet
     // Just verify the stage element exists
-    await expect(page.locator('#stage')).toBeVisible();
+    await expect(page.locator('#stagePill')).toBeVisible();
 
     await takeScreenshot(page, '02-connected-live');
   });
@@ -148,7 +148,9 @@ test.describe.serial('DFIS 26MSDFR022 Dashboard - Live Custody Console', () => {
 
     // Verify Motion card - may be UNKNOWN if MOTION_CLASS not sent yet
     const motionText = await page.locator('#motion').textContent();
-    expect(motionText).toMatch(/(STABLE|HANDLED|IMPACT_POSSIBLE|UNKNOWN) · Δ \d+ mg/);
+    expect(motionText).toMatch(/STABLE|HANDLED|IMPACT_POSSIBLE|UNKNOWN/);
+    const motionMeta = await page.locator('#motionMeta').textContent();
+    expect(motionMeta).toMatch(/Δ \d+ mg/);
 
     // Verify RTC time card - may be UNKNOWN if RTC_STATUS not sent yet
     const rtcText = await page.locator('#rtc').textContent();
@@ -168,7 +170,7 @@ test.describe.serial('DFIS 26MSDFR022 Dashboard - Live Custody Console', () => {
 
     // Verify switch detail
     const switchDetail = await page.locator('#switchDetail').textContent();
-    expect(switchDetail).toMatch(/SW1=[01] · SW2=[01] · SW3=[01] · SW4=[01]/);
+    expect(switchDetail).toMatch(/SW1 [01] · SW2 [01] · SW3 [01] · SW4 [01]/);
 
     // Verify LDR millivolts card - may show 0 if not calibrated
     const ldrText = await page.locator('#ldr').textContent();
@@ -279,7 +281,7 @@ test.describe.serial('DFIS 26MSDFR022 Dashboard - Live Custody Console', () => {
     expect(validStages).toContain(finalStage);
 
     // Verify UI stage element matches API
-    const uiStage = await page.locator('#stage').textContent();
+    const uiStage = await page.locator('#stagePill').textContent();
     expect(uiStage).toBe(finalStage);
 
     await takeScreenshot(page, '05-custody-stage-observed');

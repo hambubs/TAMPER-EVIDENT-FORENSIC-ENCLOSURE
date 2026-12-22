@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DFIS 26MSDFR022 · Live Custody Console</title>
+<title>DFIS 26MSDFR022 · Custody Console</title>
 <style>
   :root { color-scheme: dark; --bg:#0b1020; --panel:#121a2d; --line:#2a3650; --text:#e8edf7; --muted:#93a4c0; --good:#43d98a; --warn:#f5b84b; --bad:#ff6874; --accent:#67a5ff; }
   * { box-sizing: border-box; }
@@ -12,8 +12,12 @@
   h1 { font-size:20px; margin:0; letter-spacing:.02em; }
   .sub { color:var(--muted); font-size:13px; }
   .pill { display:inline-flex; align-items:center; gap:7px; padding:7px 11px; border:1px solid var(--line); border-radius:999px; background:#0e1628; font-size:12px; color:var(--muted); }
+  .pill.big { font-size:14px; font-weight:650; padding:9px 16px; color:var(--text); }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--bad); }
   .dot.ok { background:var(--good); }
+  .st-good { border-color:#2c6e4f; color:var(--good); }
+  .st-warn { border-color:#8a6a2c; color:var(--warn); }
+  .st-bad  { border-color:#7e3038; color:var(--bad); }
   main { padding:22px 28px; display:grid; grid-template-columns:minmax(360px,1.05fr) minmax(400px,1fr); gap:20px; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 12px 40px #0004; }
   .panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
@@ -21,7 +25,10 @@
   h2 { margin:0 0 12px; font-size:15px; font-weight:650; }
   .btn { border:1px solid #3b5d94; background:#16264a; color:var(--text); border-radius:8px; padding:7px 10px; font-size:12px; cursor:pointer; }
   .btn:hover { background:#1e3564; }
-  .btn:disabled { opacity:.6; cursor:wait; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .btn.primary { background:#1d3f7d; border-color:#4f7fd1; }
+  .btn.good { background:#1d5238; border-color:#2c8a5c; }
+  .btn.danger { background:#5a2330; border-color:#a24; }
   .canvas-wrap { position:relative; min-height:340px; border-radius:12px; background:radial-gradient(circle at 50% 40%,#1b2d51,#0b1122 72%); border:1px solid #253657; overflow:hidden; }
   canvas { width:100%; height:340px; display:block; }
   .angles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:14px; }
@@ -31,31 +38,142 @@
   .note { margin-top:12px; padding:11px 12px; border-radius:10px; background:#111d34; color:var(--muted); font-size:12px; line-height:1.55; border-left:3px solid var(--accent); }
   .note.warn { border-left-color:var(--warn); }
   .note.bad { border-left-color:var(--bad); }
+  .note.good { border-left-color:var(--good); }
   .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
   .card { border:1px solid var(--line); background:#0e1628; border-radius:12px; padding:12px; min-height:86px; }
   .label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
   .detail { margin-top:6px; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
   .value { margin-top:7px; font-size:18px; font-weight:650; overflow-wrap:anywhere; }
   .value.small { font-size:14px; font-weight:550; }
+  .value.xl { font-size:30px; letter-spacing:.02em; }
   .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); } .muted { color:var(--muted); }
   .wide { grid-column:1/-1; }
-  .portal-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
-  .cmd-input { flex:1 1 320px; background:#080d1a; color:var(--text); border:1px solid var(--line);
-    border-radius:8px; padding:8px 10px; font:12px/1.4 ui-monospace, Consolas, monospace; }
-  .cmd-out { height:150px; }
   pre { margin:0; height:190px; overflow:auto; padding:12px; background:#080d1a; border-radius:10px; border:1px solid var(--line); color:#a7b9d6; font:11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; }
+  .portal-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .cmd-input { flex:1 1 320px; background:#080d1a; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:12px/1.4 ui-monospace, Consolas, monospace; }
+  .cmd-out { height:150px; }
+  /* Custody console */
+  .state-hero { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:8px; padding:4px 9px; font-size:11.5px; color:var(--muted); background:#0d1527; }
+  .chip.ok { color:var(--good); border-color:#2c6e4f; }
+  .chip.bad { color:var(--bad); border-color:#7e3038; }
+  .chip.warn { color:var(--warn); border-color:#8a6a2c; }
+  /* PIN pad */
+  .pad-wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+  .pad { display:grid; grid-template-columns:repeat(4, 56px); gap:8px; }
+  .pad button { height:46px; font-size:16px; font-weight:600; border-radius:10px; border:1px solid #3b5d94; background:#16264a; color:var(--text); cursor:pointer; }
+  .pad button:hover { background:#1e3564; }
+  .pad button.fn { background:#33222c; border-color:#7e4a5a; }
+  .pin-display { flex:1 1 200px; background:#080d1a; border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .pin-dots { font-size:26px; letter-spacing:8px; min-height:34px; color:var(--accent); }
+  /* Wizard */
+  .step { display:flex; gap:12px; padding:12px 10px; border:1px solid var(--line); border-radius:10px; margin-bottom:10px; background:#0d1527; align-items:flex-start; }
+  .step .num { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; background:#16264a; border:1px solid var(--line); flex:none; }
+  .step.done .num { background:#1d5238; border-color:#2c8a5c; color:var(--good); }
+  .step.active { border-color:#4f7fd1; }
+  .step .body { flex:1; }
+  .step .actions { margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
   footer { padding:0 28px 22px; color:var(--muted); font-size:12px; line-height:1.6; }
   @media (max-width:980px) { main { grid-template-columns:1fr; padding:16px; } header,footer { padding-left:16px; padding-right:16px; } }
 </style>
 </head>
 <body>
 <header>
-  <div><h1>DFIS 26MSDFR022 · Live Custody Console</h1><div class="sub">Local serial fusion · MPU + RTC + LDR + reed + evidence inputs</div></div>
+  <div><h1>DFIS 26MSDFR022 · Custody Console</h1><div class="sub">Setup · credentials · transport · live fusion — one working console for the enclosure</div></div>
   <span class="pill"><span id="connectionDot" class="dot"></span><span id="connection">Disconnected</span></span>
   <span class="pill" id="port">COM6</span>
-  <span class="pill" id="stage">NO_DATA</span>
+  <span class="pill big" id="stagePill">NO_DATA</span>
+  <span class="pill" id="custodianPill">Custodian –</span>
 </header>
 <main>
+  <!-- ============ COLUMN 1: custody console ============ -->
+  <section class="panel">
+    <div class="panel-head"><h2>Custody state</h2><span class="chip" id="seqChip">seq –</span></div>
+    <div class="state-hero"><span class="value xl" id="stateName">—</span><span class="chip" id="transportChip">–</span></div>
+    <div id="stateMeaning" class="note">Waiting for device telemetry.</div>
+    <div id="nextAction" class="note good">—</div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="card" style="min-height:0"><div class="label">Auth window</div><div class="value" id="windowVal">–</div></div>
+      <div class="card" style="min-height:0"><div class="label">Auth failures</div><div class="value" id="failsVal">0/3</div></div>
+      <div class="card" style="min-height:0"><div class="label">Lockout</div><div class="value" id="lockoutVal">clear</div></div>
+    </div>
+    <div class="portal-row" style="margin-top:12px">
+      <button class="btn primary" id="btnHandover" disabled>Start handover (*)</button>
+      <button class="btn danger" id="btnCancel" disabled>Cancel transfer (*)</button>
+      <button class="btn good" id="btnConfirm" disabled>Confirm custody (#)</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Credentials &amp; PIN entry</h2>
+    <div class="pad-wrap">
+      <div class="pad" id="pinPad"></div>
+      <div class="pin-display">
+        <div class="label">Entered PIN (device buffer)</div>
+        <div class="pin-dots" id="pinDots">—</div>
+        <div class="detail">Digits are masked and held on the device only. <code>#</code> submits,
+          <code>*</code> clears/cancels. The physical keypad and this pad drive the same firmware path.</div>
+        <div class="detail" id="credPolicy"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel wide">
+    <h2>Setup &amp; calibration wizard</h2>
+    <div class="step" id="step1">
+      <div class="num">1</div>
+      <div class="body">
+        <strong>Sensor health gate</strong>
+        <div class="detail" id="healthDetail">Run a health check and confirm every subsystem answers.</div>
+        <div class="actions">
+          <button class="btn" id="btnHealth">Run HEALTH check</button>
+          <span class="chip" id="chipRTC">RTC –</span><span class="chip" id="chipSD">SD –</span>
+          <span class="chip" id="chipMPU">MPU –</span><span class="chip" id="chipKEY">Keypad –</span>
+        </div>
+      </div>
+    </div>
+    <div class="step" id="step2">
+      <div class="num">2</div>
+      <div class="body">
+        <strong>Set the device clock (DS3231)</strong>
+        <div class="detail" id="rtcDetail">The custody timeline needs a valid RTC. Sync from this host clock, then verify.</div>
+        <div class="actions"><button class="btn" id="btnSyncRtc2">Sync RTC to host clock</button></div>
+      </div>
+    </div>
+    <div class="step" id="step3">
+      <div class="num">3</div>
+      <div class="body">
+        <strong>Calibrate the light sensor (LDR)</strong>
+        <div class="detail" id="ldrDetail">Cover the sensor → capture dark. Expose to the reference light → capture light. Apply thresholds.</div>
+        <div class="actions">
+          <button class="btn" data-cmd="LDR DARK">LDR DARK</button>
+          <button class="btn" data-cmd="LDR LIGHT">LDR LIGHT</button>
+          <button class="btn" data-cmd="LDR APPLY">LDR APPLY</button>
+          <span class="chip" id="chipLdr">LDR –</span>
+        </div>
+      </div>
+    </div>
+    <div class="step" id="step4">
+      <div class="num">4</div>
+      <div class="body">
+        <strong>Arm the enclosure</strong>
+        <div class="detail" id="armDetail">Lid closed, evidence seated, steps 1–3 green. Type the ADMIN PIN and press #.</div>
+        <div class="actions"><span class="chip" id="chipState">state –</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Transport &amp; environment</h2></div>
+    <div class="grid">
+      <div class="card"><div class="label">Lid reed</div><div class="value" id="reed">—</div></div>
+      <div class="card"><div class="label">Evidence switches</div><div class="value" id="switches">—</div><div class="detail" id="switchDetail">SW1 — · SW2 — · SW3 — · SW4 —</div></div>
+      <div class="card"><div class="label">Light breach</div><div class="value" id="light">—</div></div>
+      <div class="card"><div class="label">Motion / impact</div><div class="value" id="motion">—</div><div class="detail" id="motionMeta">|a| —</div></div>
+    </div>
+  </section>
+
   <section class="panel">
     <div class="panel-head">
       <h2>Enclosure orientation</h2>
@@ -63,38 +181,34 @@
     </div>
     <div class="canvas-wrap"><canvas id="box" width="760" height="360"></canvas></div>
     <div class="angles">
-      <div class="angle"><span>Roll (about X, gravity or gyro)</span><strong id="roll">—</strong></div>
-      <div class="angle"><span>Pitch (about Y, gravity or gyro)</span><strong id="pitch">—</strong></div>
-      <div class="angle"><span>Yaw relative to calibration (not compass)</span><strong id="yaw">—</strong></div>
+      <div class="angle"><span>Roll (about X)</span><strong id="roll">—</strong></div>
+      <div class="angle"><span>Pitch (about Y)</span><strong id="pitch">—</strong></div>
+      <div class="angle"><span>Yaw (relative, not compass)</span><strong id="yaw">—</strong></div>
     </div>
     <div id="orientationNote" class="note">Waiting for acceleration and gyro samples.</div>
   </section>
+
   <section class="panel">
-    <h2>Fused sensor state</h2>
+    <h2>Live sensor fusion</h2>
     <div class="grid">
-      <div class="card"><div class="label">MPU acceleration (all 3 axes, mg)</div><div id="accel" class="value small">—</div><div id="accelMeta" class="detail">|a| —</div></div>
-      <div class="card"><div class="label">Gyro raw ticks / zeroing</div><div id="gyro" class="value small">—</div><div id="gyroMeta" class="detail">—</div></div>
-      <div class="card"><div class="label">Motion</div><div id="motion" class="value">—</div></div>
+      <div class="card"><div class="label">MPU acceleration (mg)</div><div id="accel" class="value small">—</div><div id="accelMeta" class="detail">|a| —</div></div>
+      <div class="card"><div class="label">Gyro raw ticks</div><div id="gyro" class="value small">—</div><div id="gyroMeta" class="detail">—</div></div>
       <div class="card"><div class="label">RTC time (device)</div><div id="rtc" class="value small">—</div></div>
-      <div class="card"><div class="label">Light breach</div><div id="light" class="value">—</div></div>
-      <div class="card"><div class="label">Lid reed</div><div id="reed" class="value">—</div></div>
-      <div class="card"><div class="label">Evidence switches</div><div id="switches" class="value">—</div><div id="switchDetail" class="detail">SW1 — · SW2 — · SW3 — · SW4 —</div></div>
       <div class="card"><div class="label">LDR millivolts / span</div><div id="ldr" class="value small">—</div></div>
-      <div class="card"><div class="label">Keypad</div><div id="key" class="value">—</div></div>
+      <div class="card"><div class="label">Last keypad key</div><div id="key" class="value">—</div></div>
       <div class="card"><div class="label">MPU identity</div><div id="identity" class="value small">UNVERIFIED</div></div>
       <div class="card"><div class="label">SD / LEDs</div><div id="aux" class="value small">—</div></div>
+      <div class="card"><div class="label">Hold reason</div><div id="holdVal" class="value small">—</div></div>
     </div>
   </section>
+
   <section class="panel wide">
-    <h2>ESP command portal <span class="sub">bench access to the device — calibration and diagnostics</span></h2>
+    <h2>ESP command portal <span class="sub">bench access to the device — whitelisted commands only</span></h2>
     <div class="portal-row">
       <button class="btn" data-cmd="STATUS">STATUS</button>
       <button class="btn" data-cmd="HEALTH">HEALTH</button>
       <button class="btn" data-cmd="PINS">PINS</button>
       <button class="btn" data-cmd="I2CSCAN">I2CSCAN</button>
-      <button class="btn" data-cmd="LDR DARK">LDR DARK</button>
-      <button class="btn" data-cmd="LDR LIGHT">LDR LIGHT</button>
-      <button class="btn" data-cmd="LDR APPLY">LDR APPLY</button>
       <button class="btn" data-cmd="LDR STATUS">LDR STATUS</button>
       <button class="btn" id="syncClockBtn">Sync RTC to host clock</button>
       <button class="btn" data-cmd="ANCHORJSON">ANCHORJSON</button>
@@ -105,29 +219,27 @@
       <button class="btn" id="cmdSendBtn">Send</button>
     </div>
     <pre id="cmdOut" class="cmd-out">Portal replies appear here.</pre>
-    <div class="detail">LDR calibration: cover the sensor for LDR DARK, expose to the reference
-      light for LDR LIGHT, then LDR APPLY. Only whitelisted commands are accepted; the device
-      never accepts firmware or reset commands over this portal.</div>
   </section>
+
   <section class="panel wide">
     <h2>Recent serial output — diagnostic, not hash-chained</h2>
     <pre id="log">Waiting for COM6…</pre>
   </section>
 </main>
 <footer>
-  Roll and pitch use gravity while the static gate passes (MOTION_CLASS=STABLE and |a| 800–1250 mg);
-  during handling all three axes are gyro-propagated and are not gravity-verified. Yaw is integrated from
-  the raw gyro axes and zeroed during stationary calibration — it is relative yaw and drifts; it is not a
-  compass heading. Absolute heading requires a magnetometer or external reference, which this build does
-  not have. The fitted gyro scale (131 LSB per deg/s, ±250 dps) and chip identity (WHO_AM_I=0x74) are
-  unverified register-map assumptions; do a physical 360° check. Angles are uncalibrated. Position,
-  direction of travel, distance and velocity cannot be derived. Motion classes are provisional threshold
-  crossings, not tamper verdicts. Serial output is local diagnostic only, not the custody hash chain.
+  The custody hash chain lives on the device (firmware + microSD). This console is a bench operator
+  interface: it can observe state and inject key presses through the same firmware path as the
+  physical keypad, but it never signs, edits or reads the evidence chain directly — export the log
+  and verify it offline with <code>verify.py</code>. Orientation: gravity tilt when static, relative
+  gyro yaw (drifts; not a compass). WHO_AM_I=0x74 and 131 LSB/(°/s) are UNVERIFIED register-map
+  assumptions.
 </footer>
 <script>
 const $ = id => document.getElementById(id);
 let lastAttitude = {roll: 0, pitch: 0, yaw: 0};
 let calibrating = false;
+let pinBuf = '';
+let healthLast = null;
 
 function fmt(value, digits=1) {
   if (value === null || value === undefined) return '—';
@@ -139,91 +251,166 @@ function tone(value) {
   if (['OPEN','BRIGHT_POSSIBLE','HANDLED','IMPACT_POSSIBLE','NO_ACK'].includes(value)) return 'bad';
   return 'warn';
 }
-async function poll() {
-  try {
-    const response = await fetch('/api/state', {cache:'no-store'});
-    const current = await response.json();
-    renderState(current);
-  } catch (error) {
-    $('connection').textContent = 'Dashboard server unavailable';
-  } finally {
-    setTimeout(poll, 100);
-  }
+
+// ---------------- custody state knowledge (mirrors firmware main.cpp) --------
+const STATE_INFO = {
+  PROVISIONING:            {cls:'st-warn', meaning:'The enclosure is not armed yet. The custody chain starts when an ADMIN proves identity and the box is stable (lid closed, evidence seated, log healthy).', action:'Type the ADMIN PIN on the pad and press # to arm.'},
+  SEALED:                  {cls:'st-good', meaning:'Sealed and attributed to the current custodian. Any unauthorized lid, light or evidence change latches a RECOVERY_HOLD.', action:'Handover: press * (or the button) to start sender authentication.'},
+  SENDER_AUTH:             {cls:'st-warn', meaning:'Handover started. The CURRENT custodian must prove identity within the 60 s window.', action:'Type the sender (current custodian) PIN, then #. * cancels.'},
+  RECEIVER_AUTH:           {cls:'st-warn', meaning:'Sender verified. The RECEIVER must now authenticate with a DIFFERENT role PIN.', action:'Type the receiver PIN, then #. * cancels.'},
+  AUTHORIZED_SEALED:       {cls:'st-good', meaning:'Transfer authorized. Opening the lid is now logged as LID_OPEN_AUTHORIZED.', action:'Physically open the lid to take custody of the contents.'},
+  AUTHORIZED_OPEN:         {cls:'st-good', meaning:'Lid open under authorization. Evidence changes are logged as authorized.', action:'Replace/handle the evidence, then close the lid.'},
+  CLOSED_PENDING_CONFIRM:  {cls:'st-warn', meaning:'Lid closed again after an authorized opening. Custody is NOT transferred until confirmed.', action:'Press # (or the button) to commit custody to the receiver.'},
+  RECOVERY_HOLD:           {cls:'st-bad',  meaning:'Fail-closed hold: a tamper event or a fault latched. Red LED on. The hold reason survives reboot.', action:'Fix the cause, then type the ADMIN PIN and press # to acknowledge.'},
+  NO_DATA:                 {cls:'st-warn', meaning:'No telemetry received from the device yet.', action:'Check the USB-C serial link and the dashboard port.'},
+};
+const TRANSPORT_LABEL = {
+  SEALED_AT_REST:  ['SEALED AT REST','ok'],
+  IN_TRANSPORT:    ['IN TRANSPORT','warn'],
+  TRANSPORT_IMPACT:['TRANSPORT · IMPACT','bad'],
+  OPEN_AUTHORIZED: ['OPEN (AUTHORIZED)','warn'],
+  OPEN_IN_USE:     ['OPEN (IN USE)','warn'],
+  IN_USE:          ['IN USE','warn'],
+  HOLD:            ['HOLD — FAIL CLOSED','bad'],
+  IDLE:            ['IDLE',''],
+};
+
+function renderCustody(s) {
+  const info = STATE_INFO[s.stage] || STATE_INFO.NO_DATA;
+  const pill = $('stagePill');
+  pill.textContent = s.stage;
+  pill.className = 'pill big ' + (info.cls || '');
+  $('custodianPill').textContent = 'Custodian ' + (s.custodian || '–');
+  $('seqChip').textContent = 'seq ' + (s.seq !== undefined && s.seq !== null ? s.seq : '–');
+  $('stateName').textContent = s.stage;
+  $('stateName').className = 'value xl ' + (info.cls === 'st-bad' ? 'bad' : info.cls === 'st-good' ? 'good' : 'warn');
+  $('stateMeaning').textContent = info.meaning;
+  $('stateMeaning').className = 'note ' + (info.cls === 'st-bad' ? 'bad' : info.cls === 'st-good' ? 'good' : 'warn');
+  $('nextAction').textContent = 'Next: ' + info.action;
+  $('nextAction').className = 'note good';
+
+  // transport chip
+  const t = TRANSPORT_LABEL[s.transport] || [s.transport, ''];
+  const tc = $('transportChip');
+  tc.textContent = t[0];
+  tc.className = 'chip ' + (t[1] || '');
+  if (s.accel_mag_mg) tc.textContent += ' · |a| ' + Math.round(s.accel_mag_mg) + ' mg';
+
+  // counters
+  const w = $('windowVal');
+  w.textContent = s.window_s > 0 ? s.window_s + ' s left' : 'closed';
+  w.className = 'value ' + (s.window_s > 0 ? (s.window_s < 10 ? 'bad' : 'warn') : 'muted');
+  $('failsVal').textContent = (s.auth_fails ?? 0) + '/3';
+  $('failsVal').className = 'value ' + ((s.auth_fails ?? 0) >= 2 ? 'bad' : '');
+  const l = $('lockoutVal');
+  l.textContent = s.lockout_s > 0 ? s.lockout_s + ' s' : 'clear';
+  l.className = 'value ' + (s.lockout_s > 0 ? 'bad' : 'muted');
+  $('holdVal').textContent = s.hold_reason || '—';
+
+  // contextual action buttons
+  $('btnHandover').disabled = s.stage !== 'SEALED';
+  $('btnCancel').disabled  = !['SENDER_AUTH','RECEIVER_AUTH','AUTHORIZED_SEALED'].includes(s.stage);
+  $('btnConfirm').disabled = s.stage !== 'CLOSED_PENDING_CONFIRM';
+
+  // wizard step 4 + state chip
+  $('chipState').textContent = 'state: ' + s.stage;
+  $('chipState').className = 'chip ' + (info.cls === 'st-bad' ? 'bad' : info.cls === 'st-good' ? 'ok' : 'warn');
+  const armReady = healthLast && healthLast.ok && s.rtc_valid && (s.light !== 'UNCAL');
+  $('step4').className = 'step ' + (s.stage !== 'PROVISIONING' ? 'done' : (armReady ? 'active' : ''));
+  $('armDetail').textContent = armReady
+    ? 'All gates green. Type the ADMIN PIN (6 digits) on the pad and press #.'
+    : 'Complete steps 1–3 (health, clock, LDR) first; then type the ADMIN PIN and press #.';
 }
-async function recalibrate() {
-  const button = $('calibrateBtn');
-  button.disabled = true;
-  calibrating = true;
-  try {
-    const response = await fetch('/api/calibrate', {method:'POST'});
-    if (!response.ok) throw new Error('calibration request failed');
-    lastAttitude = {roll: 0, pitch: 0, yaw: 0};
-    renderState(await response.json());
-  } catch (error) {
-    $('orientationNote').textContent = 'Could not restart gyro calibration; check the local dashboard server.';
-  } finally {
-    calibrating = false;
-    button.disabled = false;
-  }
+
+function renderPinPad() {
+  $('pinDots').textContent = pinBuf.length ? '•'.repeat(pinBuf.length) : '—';
 }
-function renderState(s) {
-  const fresh = s.age_seconds !== null && s.age_seconds < 3;
-  $('connectionDot').className = 'dot' + (s.connected && fresh ? ' ok' : '');
-  $('connection').textContent = s.connected ? (fresh ? 'Live serial data' : 'Port open, data stale') : 'Disconnected';
-  $('port').textContent = s.port;
-  $('stage').textContent = s.stage;
-  $('accel').textContent = `x ${s.accel_mg[0]} · y ${s.accel_mg[1]} · z ${s.accel_mg[2]} mg`;
-  $('accelMeta').textContent = s.orientation.gravity_mg === null ? '|a| —' : `|a| ${s.orientation.gravity_mg.toFixed(0)} mg`;
-  $('gyro').textContent = `x ${s.gyro_raw[0]} · y ${s.gyro_raw[1]} · z ${s.gyro_raw[2]} raw`;
-  const o = s.orientation;
-  const bias = o.gyro_bias_raw;
-  $('gyroMeta').textContent = bias === null || bias === undefined
-    ? `${o.gyro_status} · ${o.gyro_cal_samples}/${o.gyro_cal_needed} still samples`
-    : `${o.gyro_status} · bias ${bias[0].toFixed(1)}, ${bias[1].toFixed(1)}, ${bias[2].toFixed(1)} raw · assumed 131 LSB/(°/s)`;
-  $('motion').textContent = `${s.motion} · Δ ${s.delta_mg} mg`;
-  $('motion').className = 'value ' + tone(s.motion);
-  $('rtc').textContent = s.rtc_time + (s.rtc_valid ? '' : ' · invalid');
-  $('light').textContent = s.light;
-  $('light').className = 'value ' + tone(s.light);
-  $('reed').textContent = s.reed;
-  $('reed').className = 'value ' + tone(s.reed);
-  $('switches').textContent = `${s.switch_mask} · ${s.chain}`;
-  $('switches').className = 'value ' + (s.switch_state === 'FULL' ? 'good'
-    : s.switch_state === 'NONE' ? 'muted'
-    : s.switch_state === 'ONE_CORNER' ? 'warn' : 'bad');
-  $('switchDetail').textContent = `SW1=${s.sw1 ? 1 : 0} · SW2=${s.sw2 ? 1 : 0} · SW3=${s.sw3 ? 1 : 0} · SW4=${s.sw4 ? 1 : 0}`;
-  $('ldr').textContent = `${s.ldr_mv} mV · span ${s.ldr_span} mV`;
+
+function renderEnvironment(s) {
+  const reed = $('reed');
+  reed.textContent = s.reed;
+  reed.className = 'value ' + tone(s.reed);
+  const sw = $('switches');
+  sw.textContent = `${s.switch_mask} · ${s.switch_state}`;
+  sw.className = 'value ' + (s.switch_mask === '1111' ? 'good' : (s.switch_mask === '0000' ? 'warn' : 'bad'));
+  $('switchDetail').textContent = `SW1 ${s.sw1?1:0} · SW2 ${s.sw2?1:0} · SW3 ${s.sw3?1:0} · SW4 ${s.sw4?1:0}`;
+  const light = $('light');
+  light.textContent = s.light;
+  light.className = 'value ' + (s.light === 'OK' || s.light === 'DARK' ? 'good' : s.light === 'BREACH' || s.light === 'BRIGHT_POSSIBLE' ? 'bad' : 'warn');
+  const mo = $('motion');
+  mo.textContent = s.motion;
+  mo.className = 'value ' + tone(s.motion);
+  $('motionMeta').textContent = 'Δ ' + s.delta_mg + ' mg' + (s.accel_mag_mg ? ' · |a| ' + Math.round(s.accel_mag_mg) + ' mg' : '');
   $('key').textContent = s.key;
   $('identity').textContent = s.mpu_identity;
   $('aux').textContent = `SD: ${s.sd} · LEDs: ${s.leds}`;
-  $('log').textContent = s.log.join('\n');
-  $('log').scrollTop = $('log').scrollHeight;
+  $('rtc').textContent = s.rtc_time;
+  $('ldr').textContent = `${s.ldr_mv} mV · span ${s.ldr_span} mV`;
+  $('accel').textContent = `x ${s.accel_mg[0]} · y ${s.accel_mg[1]} · z ${s.accel_mg[2]} mg`;
+  $('accelMeta').textContent = '|a| ' + (s.accel_mag_mg ? Math.round(s.accel_mag_mg) + ' mg' : '—');
+  $('gyro').textContent = `x ${s.gyro_raw[0]} · y ${s.gyro_raw[1]} · z ${s.gyro_raw[2]} raw`;
+}
 
-  const note = $('orientationNote');
+// ---------------- setup wizard ------------------------------------------------
+function renderWizard(s) {
+  const setChip = (id, ok, label) => { const el = $(id); el.textContent = label; el.className = 'chip ' + (ok ? 'ok' : 'bad'); };
+  setChip('chipRTC', !!s.rtc_valid, 'RTC ' + (s.rtc_valid ? 'valid' : (s.rtc_ok ? 'unset' : 'missing')));
+  setChip('chipSD',  s.sd === 'OK', 'SD ' + s.sd);
+  setChip('chipMPU', !!s.mpu_ok, 'MPU ' + (s.mpu_ok ? 'OK' : 'down'));
+  const keyOk = healthLast ? healthLast.keypad : (s.key !== '-');
+  setChip('chipKEY', !!keyOk, 'Keypad ' + (keyOk ? 'seen' : 'untested'));
+  const cal = s.light !== 'UNCAL';
+  setChip('chipLdr', cal, cal ? `calibrated (span ${s.ldr_span} mV)` : `uncalibrated (${s.ldr_mv} mV)`);
+
+  const hOk = healthLast && healthLast.ok;
+  $('step1').className = 'step ' + (hOk ? 'done' : 'active');
+  $('healthDetail').textContent = healthLast
+    ? (hOk ? `Health check passed (${healthLast.stamp}).` : `Health check has failures: ${healthLast.bad.join(', ')}. Fix wiring, then re-run.`)
+    : 'Run a health check and confirm every subsystem answers.';
+  const rtcOk = !!s.rtc_valid;
+  $('step2').className = 'step ' + (rtcOk ? 'done' : (hOk ? 'active' : ''));
+  $('rtcDetail').textContent = rtcOk ? `Device clock valid: ${s.rtc_time}.` : 'Sync from the host clock; the custody timeline needs it.';
+  $('step3').className = 'step ' + (cal ? 'done' : (rtcOk ? 'active' : ''));
+}
+
+// ---------------- orientation ------------------------------------------------
+function renderOrientation(o) {
   let displayValid = false;
   if (o.attitude_valid && o.roll_deg !== null && o.pitch_deg !== null && o.yaw !== null) {
     lastAttitude = {roll: o.roll_deg, pitch: o.pitch_deg, yaw: o.yaw};
     displayValid = true;
     $('yaw').textContent = fmt(o.yaw);
-    note.className = o.valid ? 'note' : 'note warn';
+    $('orientationNote').className = o.valid ? 'note' : 'note warn';
   } else if (o.valid && o.roll_deg !== null && o.pitch_deg !== null) {
     lastAttitude = {roll: o.roll_deg, pitch: o.pitch_deg, yaw: 0};
     displayValid = true;
     $('yaw').textContent = o.gyro_status === 'CALIBRATING'
       ? `CAL ${o.gyro_cal_samples}/${o.gyro_cal_needed}` : '—';
-    note.className = 'note warn';
+    $('orientationNote').className = 'note warn';
   } else {
     $('yaw').textContent = o.gyro_status === 'CALIBRATING'
       ? `CAL ${o.gyro_cal_samples}/${o.gyro_cal_needed}` : 'held';
-    note.className = 'note warn';
+    $('orientationNote').className = 'note warn';
   }
   $('roll').textContent = fmt(lastAttitude.roll) + (displayValid ? '' : ' held');
   $('pitch').textContent = fmt(lastAttitude.pitch) + (displayValid ? '' : ' held');
-  note.textContent = o.reason;
-  drawBox(lastAttitude.roll, lastAttitude.pitch, lastAttitude.yaw, displayValid, s);
+  $('orientationNote').textContent = o.reason;
+  drawBox(lastAttitude.roll, lastAttitude.pitch, lastAttitude.yaw, displayValid);
 }
 
-function drawBox(rollDeg, pitchDeg, yawDeg, valid, s) {
+function renderState(s) {
+  $('connectionDot').className = 'dot' + (s.connected ? ' ok' : '');
+  $('connection').textContent = s.connected ? 'Live serial data' : 'Disconnected';
+  $('port').textContent = s.port;
+  $('log').textContent = s.log.join('\n');
+  $('log').scrollTop = $('log').scrollHeight;
+  renderCustody(s);
+  renderEnvironment(s);
+  renderWizard(s);
+  renderOrientation(s.orientation);
+}
+
+function drawBox(rollDeg, pitchDeg, yawDeg, valid) {
   const c = $('box'), ctx = c.getContext('2d');
   ctx.clearRect(0,0,c.width,c.height);
   const roll = rollDeg * Math.PI / 180;
@@ -233,7 +420,6 @@ function drawBox(rollDeg, pitchDeg, yawDeg, valid, s) {
   const cosP=Math.cos(pitch), sinP=Math.sin(pitch);
   const cosY=Math.cos(yaw), sinY=Math.sin(yaw);
   const rotate = p => {
-    // Body-to-world Rz(yaw) * Ry(pitch) * Rx(roll).
     const y1 = p[1]*cosR - p[2]*sinR;
     const z1 = p[1]*sinR + p[2]*cosR;
     const x1 = p[0]*cosP + z1*sinP;
@@ -259,22 +445,44 @@ function drawBox(rollDeg, pitchDeg, yawDeg, valid, s) {
     ctx.strokeStyle = valid ? '#82c4ff' : '#79859a'; ctx.lineWidth=1.4; ctx.stroke();
   }
   ctx.fillStyle = '#9fb6d9'; ctx.font='12px ui-monospace, monospace';
-  const rotated = s && s.orientation && s.orientation.attitude_source === 'GYRO_PROPAGATED';
-  ctx.fillText(rotated ? 'Gyro-propagated 3-axis attitude — relative yaw, not compass'
-                       : 'Static tilt + relative gyro yaw — not compass heading', 16, c.height-18);
+  ctx.fillText('Static tilt + relative gyro yaw — not compass heading', 16, c.height-18);
 }
-$('calibrateBtn').addEventListener('click', recalibrate);
 
-// ---------------- ESP command portal ----------------
+async function poll() {
+  try {
+    const response = await fetch('/api/state', {cache:'no-store'});
+    renderState(await response.json());
+  } catch (error) {
+    $('connection').textContent = 'Dashboard server unavailable';
+  } finally {
+    setTimeout(poll, 100);
+  }
+}
+async function recalibrate() {
+  const button = $('calibrateBtn');
+  button.disabled = true;
+  calibrating = true;
+  try {
+    const response = await fetch('/api/calibrate', {method:'POST'});
+    if (!response.ok) throw new Error('calibration request failed');
+    lastAttitude = {roll: 0, pitch: 0, yaw: 0};
+    renderState(await response.json());
+  } catch (error) {
+    $('orientationNote').textContent = 'Could not restart gyro calibration; check the local dashboard server.';
+  } finally {
+    calibrating = false;
+    button.disabled = false;
+  }
+}
+
+// ---------------- command portal ---------------------------------------------
 const cmdOut = $('cmdOut');
 let cmdBusy = false;
-
 function appendOut(lines) {
   cmdOut.textContent = (cmdOut.textContent === 'Portal replies appear here.' ? '' : cmdOut.textContent)
     + lines.join('\n') + '\n';
   cmdOut.scrollTop = cmdOut.scrollHeight;
 }
-
 async function sendCommand(command) {
   if (cmdBusy) return;
   cmdBusy = true;
@@ -286,34 +494,20 @@ async function sendCommand(command) {
       body: JSON.stringify({command}),
     });
     const queued = await response.json();
-    if (!queued.ok) {
-      appendOut(['[rejected] ' + (queued.error || 'command not allowed')]);
-      return;
-    }
+    if (!queued.ok) { appendOut(['[rejected] ' + (queued.error || 'not allowed')]); return; }
     for (let attempt = 0; attempt < 100; ++attempt) {
       await new Promise(r => setTimeout(r, 120));
       const poll = await fetch('/api/command/result?id=' + queued.id, {cache: 'no-store'});
       const result = await poll.json();
-      if (!result.ok) {
-        appendOut(['[error] result lookup failed']);
-        return;
-      }
-      if (result.lines && result.lines.length) {
-        // Print only the new tail beyond what we already showed.
-        appendOut(result.lines.slice(cmdShown[queued.id] || 0));
-        cmdShown[queued.id] = result.lines.length;
-      }
+      if (!result.ok) { appendOut(['[error] result lookup failed']); return; }
+      if (result.lines && result.lines.length) appendOut(result.lines);
       if (result.done) return;
     }
     appendOut(['[timeout] device did not finish replying']);
   } catch (error) {
     appendOut(['[error] ' + error.message]);
-  } finally {
-    cmdBusy = false;
-  }
+  } finally { cmdBusy = false; }
 }
-const cmdShown = {};
-
 document.querySelectorAll('[data-cmd]').forEach(button => {
   button.addEventListener('click', () => sendCommand(button.dataset.cmd));
 });
@@ -325,11 +519,61 @@ $('cmdSendBtn').addEventListener('click', () => {
 $('cmdInput').addEventListener('keydown', event => {
   if (event.key === 'Enter') $('cmdSendBtn').click();
 });
-$('syncClockBtn').addEventListener('click', () => {
-  // Host epoch -> TIME <unix_epoch_seconds>; the device stores it in the DS3231.
-  sendCommand('TIME ' + Math.floor(Date.now() / 1000));
+function syncClock() { sendCommand('TIME ' + Math.floor(Date.now() / 1000)); }
+$('syncClockBtn').addEventListener('click', syncClock);
+$('btnSyncRtc2').addEventListener('click', syncClock);
+
+// ---------------- PIN pad -----------------------------------------------------
+const PAD_KEYS = [['1','2','3','A'],['4','5','6','B'],['7','8','9','C'],['*','0','#','D']];
+const pad = $('pinPad');
+for (const row of PAD_KEYS) {
+  for (const k of row) {
+    const b = document.createElement('button');
+    b.textContent = k;
+    if (k === '*' || k === '#') b.className = 'fn';
+    b.addEventListener('click', () => padPress(k));
+    pad.appendChild(b);
+  }
+}
+function padPress(k) {
+  if (k === '*') { pinBuf = ''; renderPinPad(); sendCommand('KEY *'); return; }
+  if (k === '#') { pinBuf = ''; renderPinPad(); sendCommand('KEY #'); return; }
+  if (pinBuf.length < 6) { pinBuf += k; renderPinPad(); }
+  sendCommand('KEY ' + k);
+}
+$('btnHandover').addEventListener('click', () => sendCommand('KEY *'));
+$('btnCancel').addEventListener('click', () => sendCommand('KEY *'));
+$('btnConfirm').addEventListener('click', () => sendCommand('KEY #'));
+
+// ---------------- wizard: health check ----------------------------------------
+$('btnHealth').addEventListener('click', async () => {
+  const echo = (cmdOut.textContent === 'Portal replies appear here.' ? '' : cmdOut.textContent);
+  await sendCommand('HEALTH');
+  const text = cmdOut.textContent.slice(echo.length);
+  const m = text.match(/HEALTH REED=(\d) LDR_MV=(\d+) LDR_CAL=(\d) RTC=(\d) MPU=(\d) SD=(\d) KEYPAD=(\d) EVIDENCE_MASK=(\S+) LOG=(\S+)/);
+  if (m) {
+    const rtc = m[4] === '1', sd = m[6] === '1', mpu = m[5] === '1', key = m[7] === '1';
+    const bad = [];
+    if (!rtc) bad.push('RTC');
+    if (!sd) bad.push('SD');
+    if (!mpu) bad.push('MPU');
+    if (!key) bad.push('keypad (press any key)');
+    healthLast = {ok: bad.length === 0, bad, stamp: new Date().toLocaleTimeString(),
+                  rtc, sd, mpu, keypad: key};
+    $('chipSD').textContent = 'SD ' + (sd ? 'OK' : 'FAULT');
+    $('chipSD').className = 'chip ' + (sd ? 'ok' : 'bad');
+    $('chipRTC').textContent = 'RTC ' + (rtc ? 'OK' : 'missing');
+    $('chipRTC').className = 'chip ' + (rtc ? 'ok' : 'bad');
+    $('chipMPU').textContent = 'MPU ' + (mpu ? 'OK' : 'down');
+    $('chipMPU').className = 'chip ' + (mpu ? 'ok' : 'bad');
+    $('chipKEY').textContent = 'Keypad ' + (key ? 'seen' : 'untested');
+    $('chipKEY').className = 'chip ' + (key ? 'ok' : 'bad');
+  }
 });
 
+renderPinPad();
+$('credPolicy').textContent = 'Policy: 6-digit PINs, salted SHA-256 in device NVS, roles A / B / ADMIN. 3 wrong attempts → 60 s lockout. PINs are set at build time in firmware/secrets.h.';
+$('calibrateBtn').addEventListener('click', recalibrate);
 poll();
 </script>
 </body>

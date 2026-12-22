@@ -970,6 +970,32 @@ void submitPin() {
   }
 }
 
+// One shared path for physical keypad presses and bench KEY <char> injections,
+// so the web portal can exercise the exact same custody state machine.
+void handleKey(char key) {
+  if (key >= '0' && key <= '9') {
+    if ((state == PROVISIONING || state == SENDER_AUTH || state == RECEIVER_AUTH || state == RECOVERY_HOLD) && pinBuffer.length() < 6) {
+      pinBuffer += key;
+    }
+    return;
+  }
+  if (key == '#') {
+    if (state == CLOSED_PENDING_CONFIRM) confirmCustody();
+    else submitPin();
+    return;
+  }
+  if (key == '*') {
+    if (state == SEALED) startHandover();
+    else if (state == SENDER_AUTH || state == RECEIVER_AUTH || state == AUTHORIZED_SEALED) {
+      logSimple("TRANSFER_CANCEL");
+      state = SEALED;
+      pinBuffer = "";
+    } else {
+      pinBuffer = "";
+    }
+  }
+}
+
 void pollKeypad() {
   uint32_t nowMs = millis();
   if (nowMs - kpLastScan < KP_SCAN_MS) return;
@@ -984,25 +1010,8 @@ void pollKeypad() {
     kpActiveKey = kpCandidateKey;
     if (kpActiveKey) {
       keypadReady = true;
-      char key = kpActiveKey;
-      Serial.printf("KEY_DOWN=%c\n", key);
-      if (key >= '0' && key <= '9') {
-        if ((state == PROVISIONING || state == SENDER_AUTH || state == RECEIVER_AUTH || state == RECOVERY_HOLD) && pinBuffer.length() < 6) {
-          pinBuffer += key;
-        }
-      } else if (key == '#') {
-        if (state == CLOSED_PENDING_CONFIRM) confirmCustody();
-        else submitPin();
-      } else if (key == '*') {
-        if (state == SEALED) startHandover();
-        else if (state == SENDER_AUTH || state == RECEIVER_AUTH || state == AUTHORIZED_SEALED) {
-          logSimple("TRANSFER_CANCEL");
-          state = SEALED;
-          pinBuffer = "";
-        } else {
-          pinBuffer = "";
-        }
-      }
+      Serial.printf("KEY_DOWN=%c\n", kpActiveKey);
+      handleKey(kpActiveKey);
     } else {
       Serial.println("KEY_UP");
     }
@@ -1058,9 +1067,25 @@ void emitTelemetry(uint32_t nowMs) {
   const char* lightStr = !ldrCalibrated ? "UNCAL" : (lightBreach ? "BREACH" : "OK");
   const char* rtcStr = !rtcHealthy ? "NO_ACK" : (rtcLostPower ? "LOST_POWER" : "TICKING");
 
-  Serial.printf("STAGE=%s HOLD=%s CUSTODIAN=%c SEQ=%lu\n",
+  uint32_t windowRemainS = 0;
+  if (stateDeadline != 0 &&
+      (state == SENDER_AUTH || state == RECEIVER_AUTH || state == AUTHORIZED_SEALED ||
+       state == AUTHORIZED_OPEN || state == CLOSED_PENDING_CONFIRM)) {
+    windowRemainS = (stateDeadline > nowMs) ? (stateDeadline - nowMs + 999) / 1000 : 0;
+  }
+  uint32_t lockoutRemainS = 0;
+  if (lockoutUntilUtc == 1) {
+    lockoutRemainS = 1;  // pending valid time; still fail-closed
+  } else if (lockoutUntilUtc > 1 && timeIsValid()) {
+    uint32_t nowU = utcNow();
+    lockoutRemainS = (lockoutUntilUtc > nowU) ? (lockoutUntilUtc - nowU) : 0;
+  }
+  Serial.printf("STAGE=%s HOLD=%s CUSTODIAN=%c SEQ=%lu FAILS=%u LOCKOUT_S=%lu "
+                "WINDOW_S=%lu LID=%d EVIDENCE=%d\n",
                 stateString(state), holdReason.c_str(), currentCustodian,
-                (unsigned long)nextSeq);
+                (unsigned long)nextSeq, (unsigned)authFailures,
+                (unsigned long)lockoutRemainS, (unsigned long)windowRemainS,
+                (int)lidState, evidencePresent ? 1 : 0);
   Serial.printf("REED=%s LID=%d\n", reedStr, (int)lidState);
   Serial.printf("CHAIN=%s SD=%s\n", logHealthy ? "OK" : "FAULT",
                 sdHealthy ? "OK" : "FAULT");
@@ -1170,6 +1195,23 @@ void pollSerial() {
                   ldrCalibrated ? 1 : 0, rtcHealthy ? 1 : 0, mpuHealthy ? 1 : 0,
                   sdHealthy ? 1 : 0, keypadReady ? 1 : 0, mask,
                   logHealthy ? "OK" : "FAULT");
+  } else if (command.startsWith("KEY ")) {
+    // Bench/demo convenience: inject one keypress through the SAME handler as a
+    // physical press. The host console must be locally connected anyway; the
+    // physical keypad stays the primary operator interface.
+    String k = command.substring(4);
+    k.trim();
+    if (k.length() == 1) {
+      char c = k.charAt(0);
+      if ((c >= '0' && c <= '9') || c == '*' || c == '#' || (c >= 'A' && c <= 'D')) {
+        Serial.printf("KEY_INJECT=%c\n", c);
+        handleKey(c);
+      } else {
+        Serial.println("KEY_REJECTED=unsupported");
+      }
+    } else {
+      Serial.println("KEY_REJECTED=length");
+    }
   } else if (command == "ANCHORJSON") {
     Serial.println("{\"seq\":" + String(nextSeq - 1) + ",\"entry_hash\":\"" + previousHash + "\"}");
   } else if (command == "EXPORT") {

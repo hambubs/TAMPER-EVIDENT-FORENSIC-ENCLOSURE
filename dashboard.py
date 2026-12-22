@@ -118,6 +118,14 @@ class SensorState:
     connected: bool = False
     port: str = "COM6"
     stage: str = "NO_DATA"
+    custodian: str = "?"
+    hold_reason: str = ""
+    auth_fails: int = 0
+    lockout_s: int = 0
+    window_s: int = 0
+    lid_num: int | None = None
+    evidence_num: int | None = None
+    seq: int | None = None
     last_line: str = ""
     last_update: float = 0.0
     last_accel_update: float = 0.0
@@ -369,11 +377,52 @@ class SensorState:
             return "ONE_CORNER"
         return "PARTIAL_FAULT"
 
+    def accel_mag_mg(self) -> float | None:
+        x, y, z = self.accel_mg
+        if x == 0 and y == 0 and z == 0:
+            return None
+        return math.sqrt(x * x + y * y + z * z)
+
+    def transport_status(self) -> str:
+        """Coarse custody-physical status derived from state + lid + motion.
+
+        Math: lid_closed from the reed telemetry; motion from the firmware
+        accelerometer-delta classifier (STABLE < 120 mg delta <= HANDLED
+        < 500 mg delta <= IMPACT_POSSIBLE). A sealed box whose delta classifier
+        is not STABLE is being carried: IN_TRANSPORT. IMPACT_POSSIBLE is kept
+        distinct because it may warrant inspection on arrival.
+        """
+        lid_closed = (self.lid_num == 1) or self.reed == "CLOSED"
+        sealed = {"SEALED", "AUTHORIZED_SEALED"}
+        if self.stage == "RECOVERY_HOLD":
+            return "HOLD"
+        if self.stage == "AUTHORIZED_OPEN":
+            return "OPEN_AUTHORIZED"
+        if self.stage in sealed and lid_closed:
+            if self.motion == "IMPACT_POSSIBLE":
+                return "TRANSPORT_IMPACT"
+            if self.motion in ("HANDLED", "UNKNOWN"):
+                return "IN_TRANSPORT" if self.motion == "HANDLED" else "SEALED_AT_REST"
+            return "SEALED_AT_REST"
+        if self.stage in ("SENDER_AUTH", "RECEIVER_AUTH", "CLOSED_PENDING_CONFIRM"):
+            return lid_closed and "IN_USE" or "OPEN_IN_USE"
+        return "IDLE"
+
     def as_json(self) -> dict[str, Any]:
         return {
             "connected": self.connected,
             "port": self.port,
             "stage": self.stage,
+            "custodian": self.custodian,
+            "hold_reason": self.hold_reason,
+            "auth_fails": self.auth_fails,
+            "lockout_s": self.lockout_s,
+            "window_s": self.window_s,
+            "lid_num": self.lid_num,
+            "evidence_num": self.evidence_num,
+            "seq": self.seq,
+            "transport": self.transport_status(),
+            "accel_mag_mg": self.accel_mag_mg(),
             "last_line": self.last_line,
             "last_update": self.last_update,
             "age_seconds": (time.time() - self.last_update) if self.last_update else None,
@@ -414,6 +463,7 @@ class Dashboard:
         "STATUS", "PINS", "MPU", "HEALTH", "I2CSCAN", "ANCHORJSON",
         "LDR DARK", "LDR LIGHT", "LDR APPLY", "LDR STATUS",
         "KPTEST", "KPTEST2", "KPTEST3", "KPTEST4", "KPTEST5",
+        "KEY",
     )
     CMD_QUIET_MS = 1200   # response is done after this much serial silence
     CMD_TOTAL_MS = 8000   # hard cap (EXPORT can stream a long file)
@@ -484,6 +534,9 @@ class Dashboard:
         elif command.startswith("KPTEST"):
             body.append("  Row 0 (GPIO14):  C0(GPIO2)=1  C1(GPIO18)=1  "
                         "C2(GPIO21)=1  C3(GPIO7)=1")
+        elif command.startswith("KEY "):
+            body.append(f"KEY_INJECT={command[4:]}")
+            body.append(f"[demo] {command} answered without hardware")
         body.append(f"[demo] {command} answered without hardware")
         return body
 
@@ -555,7 +608,20 @@ class Dashboard:
         def mutate(s: SensorState) -> None:
             s.note(line)
             if line.startswith("STAGE="):
-                s.stage = line.split("=", 1)[1].split()[0]
+                body = line.split("=", 1)[1]
+                s.stage = body.split()[0]
+                for key, attr in (("FAILS", "auth_fails"), ("LOCKOUT_S", "lockout_s"),
+                                  ("WINDOW_S", "window_s"), ("LID", "lid_num"),
+                                  ("EVIDENCE", "evidence_num"), ("SEQ", "seq")):
+                    m = re.search(rf"\b{key}=(\d+)", body)
+                    if m:
+                        setattr(s, attr, int(m.group(1)))
+                m = re.search(r"\bCUSTODIAN=(\S)", body)
+                if m:
+                    s.custodian = m.group(1)
+                m = re.search(r"\bHOLD=(\S+)", body)
+                if m:
+                    s.hold_reason = m.group(1)
             elif line.startswith("STAGE"):
                 s.stage = line.split()[0]
             if line.startswith("MPU_BUS_FOUND="):
@@ -714,7 +780,8 @@ class Dashboard:
             self.update(lambda s: setattr(s, "light", "DARK"))
             # Synthetic custody telemetry so the portal UI/ tests exercise every
             # card without hardware (mirrors the firmware emitTelemetry block).
-            self.parse_line("STAGE=SEALED HOLD=NONE CUSTODIAN=A SEQ=7")
+            self.parse_line("STAGE=SEALED HOLD=NONE CUSTODIAN=A SEQ=7 "
+                            "FAILS=0 LOCKOUT_S=0 WINDOW_S=0 LID=1 EVIDENCE=1")
             self.parse_line("REED=CLOSED LID=1")
             self.parse_line("CHAIN=OK SD=OK")
             self.parse_line("SWITCH_MASK=1111 SW1=1 SW2=1 SW3=1 SW4=1")

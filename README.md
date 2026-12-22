@@ -67,12 +67,24 @@ shows the live serial state.
 4. **Verification.** `verify.py` recomputes the chain and HMAC offline and compares the result with
    the NVS anchor — the device never has to be trusted.
 
-5. **Dashboard.** `dashboard.py` reads the serial diagnostics at 115200 baud, fuses them into one
-   live state and serves a browser UI (`static/index.html`, default
-   `http://127.0.0.1:8765`). It shows lid reed, evidence mask, light breach/LDR mV, motion class,
-   RTC time, keypad, IMU identity, SD/LED status and orientation (roll/pitch from gravity when
-   static, relative gyro yaw — not a compass heading). It is a bench tool, not part of the evidence
-   chain.
+5. **Custody console.** `dashboard.py` reads the serial telemetry at 115200 baud and serves a
+   browser console (`static/index.html`, default `http://127.0.0.1:8765`) that turns the raw
+   sensors into one working operator interface:
+   - **Custody state** — the big state hero mirrors the device state machine with what it means
+     and the exact next action; contextual buttons (`Start handover`, `Cancel`, `Confirm custody`)
+     are enabled only for the states that accept them; auth-window countdown, auth failures (n/3)
+     and lockout countdown come from device telemetry.
+   - **Transport classification** — derived by math from state + lid + motion:
+     sealed + reed closed + `STABLE` → `SEALED AT REST`; sealed + delta classifier `HANDLED` →
+     `IN TRANSPORT`; `IMPACT_POSSIBLE` → `TRANSPORT · IMPACT`; hold → `HOLD — FAIL CLOSED`.
+   - **Credentials & PIN entry** — an on-screen 4×4 pad injects key presses through the same
+     firmware handler as the physical keypad (`KEY <char>`); typed digits are masked client-side.
+     Policy card: 6-digit PINs, salted SHA-256 in NVS, roles A/B/ADMIN, 3 fails → 60 s lockout.
+     PINs are set at build time in `firmware/secrets.h`; the console can never read them.
+   - **Setup & calibration wizard** — four gated steps: (1) sensor health gate (run `HEALTH`,
+     per-subsystem chips), (2) DS3231 clock sync from the host clock, (3) LDR calibration
+     (DARK → LIGHT → APPLY with live mV/span), (4) arm (enabled when steps 1–3 are green).
+   - Live fusion cards, orientation cube, command portal and serial log remain for bench use.
 
 6. **ESP command portal.** The dashboard UI includes a whitelisted command console
    (`POST /api/command`): the browser can send `STATUS`, `PINS`, `HEALTH`, `I2CSCAN`,
@@ -139,9 +151,11 @@ shows the live serial state.
 | `ANCHORJSON` | Print `{"seq":N,"entry_hash":"..."}` for `verify.py --anchor-json` |
 | `EXPORT` | Stream entire `custody.csv` to serial (for capture) |
 | `KPTEST`–`KPTEST5` | Keypad matrix diagnostics (row/col drive-read maps, 8-pin monitor) |
-| *(telemetry)* | Every 500 ms the firmware streams `STAGE=`, `REED=`, `CHAIN=`, `MOTION_CLASS=`, `LDR_MV=`, `SWITCH_MASK=`, `LEDS`, `RTC_STATUS=` and `CUSTODY_RTC_TIME=` lines — these are what the dashboard fuses |
+| *(telemetry)* | Every 500 ms the firmware streams `STAGE=` (with `FAILS`, `LOCKOUT_S`, `WINDOW_S`, `LID`, `EVIDENCE`), `REED=`, `CHAIN=`, `MOTION_CLASS=`, `LDR_MV=`, `SWITCH_MASK=`, `LEDS`, `RTC_STATUS=` and `CUSTODY_RTC_TIME=` lines — these are what the console fuses |
 
-**Portal whitelist:** the browser may send `STATUS`, `PINS`, `MPU`, `HEALTH`, `I2CSCAN`, `ANCHORJSON`, `LDR DARK/LIGHT/APPLY/STATUS`, `KPTEST…` and `TIME <epoch>`. Everything else is rejected with `command not allowed`.
+**Portal whitelist:** the browser may send `STATUS`, `PINS`, `MPU`, `HEALTH`, `I2CSCAN`, `ANCHORJSON`, `LDR DARK/LIGHT/APPLY/STATUS`, `KPTEST…`, `KEY <0-9|A-D|*|#>` and `TIME <epoch>`. Everything else is rejected with `command not allowed`.
+
+`KEY` runs the exact firmware handler as a physical press, so the on-screen pad can drive the custody flow from the bench; the physical keypad remains the operator interface on the sealed box. The console can never read PINs (salted hashes live only in device NVS) or touch the evidence chain — export the log and verify offline with `verify.py`.
 
 ### LDR Calibration Procedure
 1. Close lid in darkness → send `LDR DARK`
