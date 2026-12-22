@@ -1,0 +1,27 @@
+{
+  "name": "dfis_26msdfr022",
+  "version": "1.0.0",
+  "description": "A portable evidence enclosure that records an independently verifiable access history for a stored mobile device. An ESP32-S3 inside the enclosure senses lid opening, internal light, evidence presence, motion, time and operator intent, fuses them in a fail-closed custody state machine, and writes each event into an append-only SHA-256 hash chain on a microSD card. A standalone Python verifier detects edits, deletions, reordering, truncation or rollback, and a host-side dashboard shows the live serial state.",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:report": "playwright show-report"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hambubs/TAMPER-EVIDENT-FORENSIC-ENCLOSURE.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/hambubs/TAMPER-EVIDENT-FORENSIC-ENCLOSURE/issues"
+  },
+  "homepage": "https://github.com/hambubs/TAMPER-EVIDENT-FORENSIC-ENCLOSURE#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

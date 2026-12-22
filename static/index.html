@@ -39,6 +39,10 @@
   .value.small { font-size:14px; font-weight:550; }
   .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); } .muted { color:var(--muted); }
   .wide { grid-column:1/-1; }
+  .portal-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .cmd-input { flex:1 1 320px; background:#080d1a; color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:8px 10px; font:12px/1.4 ui-monospace, Consolas, monospace; }
+  .cmd-out { height:150px; }
   pre { margin:0; height:190px; overflow:auto; padding:12px; background:#080d1a; border-radius:10px; border:1px solid var(--line); color:#a7b9d6; font:11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; }
   footer { padding:0 28px 22px; color:var(--muted); font-size:12px; line-height:1.6; }
   @media (max-width:980px) { main { grid-template-columns:1fr; padding:16px; } header,footer { padding-left:16px; padding-right:16px; } }
@@ -80,6 +84,30 @@
       <div class="card"><div class="label">MPU identity</div><div id="identity" class="value small">UNVERIFIED</div></div>
       <div class="card"><div class="label">SD / LEDs</div><div id="aux" class="value small">—</div></div>
     </div>
+  </section>
+  <section class="panel wide">
+    <h2>ESP command portal <span class="sub">bench access to the device — calibration and diagnostics</span></h2>
+    <div class="portal-row">
+      <button class="btn" data-cmd="STATUS">STATUS</button>
+      <button class="btn" data-cmd="HEALTH">HEALTH</button>
+      <button class="btn" data-cmd="PINS">PINS</button>
+      <button class="btn" data-cmd="I2CSCAN">I2CSCAN</button>
+      <button class="btn" data-cmd="LDR DARK">LDR DARK</button>
+      <button class="btn" data-cmd="LDR LIGHT">LDR LIGHT</button>
+      <button class="btn" data-cmd="LDR APPLY">LDR APPLY</button>
+      <button class="btn" data-cmd="LDR STATUS">LDR STATUS</button>
+      <button class="btn" id="syncClockBtn">Sync RTC to host clock</button>
+      <button class="btn" data-cmd="ANCHORJSON">ANCHORJSON</button>
+    </div>
+    <div class="portal-row">
+      <input id="cmdInput" class="cmd-input" type="text" spellcheck="false"
+             placeholder="Custom command (STATUS, PINS, HEALTH, LDR DARK, I2CSCAN, ...)">
+      <button class="btn" id="cmdSendBtn">Send</button>
+    </div>
+    <pre id="cmdOut" class="cmd-out">Portal replies appear here.</pre>
+    <div class="detail">LDR calibration: cover the sensor for LDR DARK, expose to the reference
+      light for LDR LIGHT, then LDR APPLY. Only whitelisted commands are accepted; the device
+      never accepts firmware or reset commands over this portal.</div>
   </section>
   <section class="panel wide">
     <h2>Recent serial output — diagnostic, not hash-chained</h2>
@@ -236,6 +264,72 @@ function drawBox(rollDeg, pitchDeg, yawDeg, valid, s) {
                        : 'Static tilt + relative gyro yaw — not compass heading', 16, c.height-18);
 }
 $('calibrateBtn').addEventListener('click', recalibrate);
+
+// ---------------- ESP command portal ----------------
+const cmdOut = $('cmdOut');
+let cmdBusy = false;
+
+function appendOut(lines) {
+  cmdOut.textContent = (cmdOut.textContent === 'Portal replies appear here.' ? '' : cmdOut.textContent)
+    + lines.join('\n') + '\n';
+  cmdOut.scrollTop = cmdOut.scrollHeight;
+}
+
+async function sendCommand(command) {
+  if (cmdBusy) return;
+  cmdBusy = true;
+  appendOut(['> ' + command]);
+  try {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({command}),
+    });
+    const queued = await response.json();
+    if (!queued.ok) {
+      appendOut(['[rejected] ' + (queued.error || 'command not allowed')]);
+      return;
+    }
+    for (let attempt = 0; attempt < 100; ++attempt) {
+      await new Promise(r => setTimeout(r, 120));
+      const poll = await fetch('/api/command/result?id=' + queued.id, {cache: 'no-store'});
+      const result = await poll.json();
+      if (!result.ok) {
+        appendOut(['[error] result lookup failed']);
+        return;
+      }
+      if (result.lines && result.lines.length) {
+        // Print only the new tail beyond what we already showed.
+        appendOut(result.lines.slice(cmdShown[queued.id] || 0));
+        cmdShown[queued.id] = result.lines.length;
+      }
+      if (result.done) return;
+    }
+    appendOut(['[timeout] device did not finish replying']);
+  } catch (error) {
+    appendOut(['[error] ' + error.message]);
+  } finally {
+    cmdBusy = false;
+  }
+}
+const cmdShown = {};
+
+document.querySelectorAll('[data-cmd]').forEach(button => {
+  button.addEventListener('click', () => sendCommand(button.dataset.cmd));
+});
+$('cmdSendBtn').addEventListener('click', () => {
+  const value = $('cmdInput').value.trim();
+  if (value) sendCommand(value);
+  $('cmdInput').value = '';
+});
+$('cmdInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter') $('cmdSendBtn').click();
+});
+$('syncClockBtn').addEventListener('click', () => {
+  // Host epoch -> TIME <unix_epoch_seconds>; the device stores it in the DS3231.
+  sendCommand('TIME ' + Math.floor(Date.now() / 1000));
+});
+
 poll();
 </script>
 </body>

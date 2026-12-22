@@ -6,3 +6,12 @@
 
 # Local credentials (copy secrets.example.h to secrets.h; never commit)
 firmware/secrets.h
+
+# Node / Playwright test tooling (tests/ and configs are committed; outputs are not)
+node_modules/
+playwright-report/
+playwright-results.json
+playwright-results.xml
+test-results/
+artifacts/
+E2E_TEST_REPORT.md

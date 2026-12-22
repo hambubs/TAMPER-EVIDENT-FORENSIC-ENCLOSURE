@@ -131,6 +131,7 @@ bool sdHealthy = false;
 bool keypadReady = false;
 bool logHealthy = true;
 bool rtcHealthy = true;
+bool rtcLostPower = false;
 uint8_t authFailures = 0;
 uint32_t lockoutUntilUtc = 0;
 
@@ -165,6 +166,10 @@ uint32_t lastEvidencePoll = 0;
 uint32_t lastLdrPoll = 0;
 uint32_t lastAccelPoll = 0;
 uint32_t lastMpuLivePrint = 0;
+// Telemetry pacing + serial-command hold (see emitTelemetry / pollSerial).
+uint32_t lastTelemetryMs = 0;
+uint32_t lastSerialRxMs = 0;
+bool telemetryHold = false;
 
 void onMotion();
 void onLightChanged(bool breach);
@@ -554,7 +559,7 @@ void pollMpu(uint32_t nowMs) {
   accelMg[2] = sample[2];
   gyroHealthy = readMpuGyroRaw(gyroRaw);
 
-  if (nowMs - lastMpuLivePrint >= MPU_LIVE_PRINT_MS) {
+  if (nowMs - lastMpuLivePrint >= MPU_LIVE_PRINT_MS && !telemetryHold) {
     lastMpuLivePrint = nowMs;
     Serial.printf("MPU_ACCEL_MG=%ld,%ld,%ld UP_MS=%lu\n",
                   sample[0], sample[1], sample[2], (unsigned long)nowMs);
@@ -980,6 +985,7 @@ void pollKeypad() {
     if (kpActiveKey) {
       keypadReady = true;
       char key = kpActiveKey;
+      Serial.printf("KEY_DOWN=%c\n", key);
       if (key >= '0' && key <= '9') {
         if ((state == PROVISIONING || state == SENDER_AUTH || state == RECEIVER_AUTH || state == RECOVERY_HOLD) && pinBuffer.length() < 6) {
           pinBuffer += key;
@@ -998,7 +1004,7 @@ void pollKeypad() {
         }
       }
     } else {
-      // key released
+      Serial.println("KEY_UP");
     }
   }
 }
@@ -1020,6 +1026,64 @@ void updateIndicators() {
   digitalWrite(PIN_RED_LED, hold ? HIGH : LOW);
   digitalWrite(PIN_GREEN_LED, (state == SEALED || state == AUTHORIZED_SEALED || state == AUTHORIZED_OPEN || state == CLOSED_PENDING_CONFIRM) ? HIGH : LOW);
   if (ENABLE_BUZZER) digitalWrite(PIN_BUZZER, hold ? HIGH : LOW);
+}
+
+// ------------------------- dashboard telemetry -------------------------------
+// The host dashboard (dashboard.py) fuses these lines into the browser UI.
+// Emitted every TELEMETRY_MS; formats match dashboard.parse_line().
+constexpr uint32_t TELEMETRY_MS = 500;
+// While the host sends a serial command, routine telemetry/MPU prints are held
+// for TELEMETRY_HOLD_MS so the command reply arrives as a clean block.
+constexpr uint32_t TELEMETRY_HOLD_MS = 1500;
+
+bool greenLedActive() {
+  return state == SEALED || state == AUTHORIZED_SEALED ||
+         state == AUTHORIZED_OPEN || state == CLOSED_PENDING_CONFIRM;
+}
+
+bool redLedActive() { return state == RECOVERY_HOLD; }
+
+void emitTelemetry(uint32_t nowMs) {
+  if (telemetryHold) {
+    if (nowMs - lastSerialRxMs >= TELEMETRY_HOLD_MS) telemetryHold = false;
+    return;
+  }
+  if (nowMs - lastTelemetryMs < TELEMETRY_MS) return;
+  lastTelemetryMs = nowMs;
+
+  const char* reedStr = (lidState == LID_CLOSED) ? "CLOSED" : "OPEN";
+  const char* motionCls = (mpuDeltaMg >= 500) ? "IMPACT_POSSIBLE"
+                          : (mpuDeltaMg >= 120) ? "HANDLED" : "STABLE";
+  int span = (ldrDarkMv < 0 || ldrBrightMv < 0) ? 0 : abs(ldrBrightMv - ldrDarkMv);
+  const char* lightStr = !ldrCalibrated ? "UNCAL" : (lightBreach ? "BREACH" : "OK");
+  const char* rtcStr = !rtcHealthy ? "NO_ACK" : (rtcLostPower ? "LOST_POWER" : "TICKING");
+
+  Serial.printf("STAGE=%s HOLD=%s CUSTODIAN=%c SEQ=%lu\n",
+                stateString(state), holdReason.c_str(), currentCustodian,
+                (unsigned long)nextSeq);
+  Serial.printf("REED=%s LID=%d\n", reedStr, (int)lidState);
+  Serial.printf("CHAIN=%s SD=%s\n", logHealthy ? "OK" : "FAULT",
+                sdHealthy ? "OK" : "FAULT");
+  Serial.printf("MOTION_CLASS=%s DELTA_MG=%d\n", motionCls, mpuDeltaMg);
+  Serial.printf("LDR_MV=%d SPAN=%d LIGHT=%s\n", lightMv, span, lightStr);
+  Serial.printf("SWITCH_MASK=%d%d%d%d SW1=%d SW2=%d SW3=%d SW4=%d\n",
+                (evidenceMask >> 3) & 1, (evidenceMask >> 2) & 1,
+                (evidenceMask >> 1) & 1, evidenceMask & 1,
+                (evidenceMask >> 3) & 1, (evidenceMask >> 2) & 1,
+                (evidenceMask >> 1) & 1, evidenceMask & 1);
+  Serial.printf("LEDS GREEN=%d RED=%d\n", greenLedActive() ? 1 : 0,
+                redLedActive() ? 1 : 0);
+  Serial.printf("RTC_STATUS=%s VALID=%d\n", rtcStr, timeIsValid() ? 1 : 0);
+  if (rtcHealthy && timeIsValid()) {
+    DateTime now = rtc.now();
+    Serial.printf("CUSTODY_RTC_TIME=%04u-%02u-%02u %02u:%02u:%02u VALID=1 MOTION=%s "
+                  "LIGHT=%s REED=%s CHAIN=%s MASK=%d%d%d%d DELTA_MG=%d\n",
+                  (unsigned)now.year(), (unsigned)now.month(), (unsigned)now.day(),
+                  (unsigned)now.hour(), (unsigned)now.minute(), (unsigned)now.second(),
+                  motionCls, lightStr, reedStr, logHealthy ? "OK" : "FAULT",
+                  (evidenceMask >> 3) & 1, (evidenceMask >> 2) & 1,
+                  (evidenceMask >> 1) & 1, evidenceMask & 1, mpuDeltaMg);
+  }
 }
 
 void printI2cScan() {
@@ -1053,6 +1117,10 @@ void pollSerial() {
   if (!Serial.available()) return;
   String command = Serial.readStringUntil('\n');
   command.trim();
+  if (command.length() > 0) {
+    lastSerialRxMs = millis();
+    telemetryHold = true;
+  }
   if (command.startsWith("TIME ")) {
     uint32_t epoch = (uint32_t)command.substring(5).toInt();
     if (epoch > 1600000000) {
@@ -1284,6 +1352,7 @@ void setup() {
 
   Wire.begin(PIN_SDA, PIN_SCL);
   rtcHealthy = rtc.begin();
+  rtcLostPower = rtcHealthy && rtc.lostPower();
   previousHash = sha256Text("DFIS-26MSDFR022-GENESIS-v2");
   String savedAnchor = prefs.getString("anchor", "");
   int comma = savedAnchor.indexOf(',');
@@ -1352,5 +1421,6 @@ void loop() {
   pollTimeouts();
   pollSerial();
   updateIndicators();
+  emitTelemetry(millis());
   delay(2);
 }

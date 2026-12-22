@@ -408,10 +408,133 @@ class SensorState:
 
 
 class Dashboard:
-    def __init__(self, port: str):
+    # Commands the browser portal may send to the ESP32. Everything else is
+    # rejected so the web UI can never flash, reset or brick the device.
+    ALLOWED_COMMANDS = (
+        "STATUS", "PINS", "MPU", "HEALTH", "I2CSCAN", "ANCHORJSON",
+        "LDR DARK", "LDR LIGHT", "LDR APPLY", "LDR STATUS",
+        "KPTEST", "KPTEST2", "KPTEST3", "KPTEST4", "KPTEST5",
+    )
+    CMD_QUIET_MS = 1200   # response is done after this much serial silence
+    CMD_TOTAL_MS = 8000   # hard cap (EXPORT can stream a long file)
+    CMD_MAX_LINES = 400
+    # Periodic telemetry the firmware streams every 500 ms. These lines are
+    # filtered out of command replies so the answer stays readable; the live
+    # cards still update because every captured line is parsed.
+    TELEMETRY_PREFIXES = (
+        "STAGE=", "REED=", "CHAIN=", "MOTION_CLASS=",
+        "SWITCH_MASK=", "LEDS ", "RTC_STATUS=", "CUSTODY_RTC_TIME=",
+        "MPU_ACCEL_MG=", "MPU_GYRO_RAW=", "MPU_GYRO_STATUS=",
+    )
+    # Only the exact telemetry shape is filtered; LDR command replies
+    # (LDR_MV=... DARK=... etc.) share the prefix and must stay visible.
+    TELEMETRY_LDR_RE = re.compile(r"^LDR_MV=\d+ SPAN=\d+ LIGHT=\S+$")
+
+    def __init__(self, port: str, demo: bool = False):
         self.state = SensorState(port=port)
         self.lock = threading.Lock()
+        self.demo = demo
+        self._cmd_lock = threading.Lock()
+        self._pending_cmd: str | None = None
+        self._cmd_result: dict[str, Any] | None = None
+        self._cmd_seq = 0
 
+    # ---------------- command portal ----------------
+    def submit_command(self, command: str) -> dict[str, Any]:
+        command = command.strip()
+        if not command:
+            return {"ok": False, "error": "empty command"}
+        if not any(command == allowed or command.startswith(allowed + " ")
+                   for allowed in self.ALLOWED_COMMANDS):
+            return {"ok": False, "error": f"command not allowed: {command}"}
+        with self._cmd_lock:
+            self._cmd_seq += 1
+            self._pending_cmd = command
+            self._cmd_result = {"id": self._cmd_seq, "command": command,
+                                "lines": [], "done": False}
+            result_id = self._cmd_seq
+            if self.demo:
+                # No serial link in demo mode: answer with synthetic state so the
+                # portal UI and tests exercise the full round trip.
+                self._cmd_result["lines"] = self._demo_command_reply(command)
+                self._cmd_result["done"] = True
+        return {"ok": True, "id": result_id, "command": command}
+
+    def _demo_command_reply(self, command: str) -> list[str]:
+        s = self.state
+        body: list[str] = []
+        if command == "STATUS":
+            body.append(f"STATE={s.stage} HOLD=NONE CUSTODIAN=A SEQ=7 LID=1 "
+                        f"EVIDENCE=1 MASK={s.switch_mask} LIGHT={s.light} "
+                        f"LDR_CAL=1 LOG=OK")
+        elif command == "PINS":
+            body.append("PINS REED_RAW=0 LID=1 LDR_MV=33 LDR_CAL=1 LDR_DIR=1 "
+                        "EVIDENCE_MASK=0x0F SW1=1 SW2=1 SW3=1 SW4=1 "
+                        "MPU_OK=1 MPU_MG=-230,-17,898 MPU_DELTA_MG=4 RTC_OK=1 LOG=OK")
+        elif command == "HEALTH":
+            body.append("HEALTH REED=1 LDR_MV=33 LDR_CAL=1 RTC=1 MPU=1 SD=1 "
+                        "KEYPAD=1 EVIDENCE_MASK=0x0F LOG=OK")
+        elif command.startswith("LDR"):
+            body.append(f"LDR_APPLY=PASS DARK=33 LIGHT=1519 SPAN=1486 "
+                        f"ON=1131 OFF=829 DIR=1")
+        elif command == "I2CSCAN":
+            body.extend(["I2C_DEVICE=0x68", "I2C_DEVICE=0x69", "I2C_SCAN_END COUNT=2"])
+        elif command == "ANCHORJSON":
+            body.append('{"seq":7,"entry_hash":"' + "ab" * 32 + '"}')
+        elif command.startswith("KPTEST"):
+            body.append("  Row 0 (GPIO14):  C0(GPIO2)=1  C1(GPIO18)=1  "
+                        "C2(GPIO21)=1  C3(GPIO7)=1")
+        body.append(f"[demo] {command} answered without hardware")
+        return body
+
+    def poll_command(self, result_id: int) -> dict[str, Any] | None:
+        with self._cmd_lock:
+            if self._cmd_result and self._cmd_result["id"] == result_id:
+                return copy.deepcopy(self._cmd_result)
+        return None
+
+    def _run_command(self, link, command: str) -> None:
+        """Executed on the serial thread: write the command, collect the reply."""
+        try:
+            link.reset_input_buffer()
+            link.write((command + "\n").encode("ascii"))
+            link.flush()
+        except (serial.SerialException, OSError) as exc:
+            with self._cmd_lock:
+                if self._cmd_result:
+                    self._cmd_result["lines"].append(f"[error] {exc}")
+                    self._cmd_result["done"] = True
+            return
+        start = time.monotonic()
+        last_rx = time.monotonic()
+        with self._cmd_lock:
+            result = self._cmd_result
+        while time.monotonic() - start < self.CMD_TOTAL_MS / 1000.0:
+            try:
+                raw = link.readline()
+            except (serial.SerialException, OSError) as exc:
+                if result:
+                    result["lines"].append(f"[error] {exc}")
+                break
+            if raw:
+                text = raw.decode("utf-8", errors="replace").strip()
+                if text:
+                    last_rx = time.monotonic()
+                    is_telemetry = (text.startswith(self.TELEMETRY_PREFIXES)
+                                    or bool(self.TELEMETRY_LDR_RE.match(text)))
+                    if result and not is_telemetry and len(result["lines"]) < self.CMD_MAX_LINES:
+                        result["lines"].append(text)
+                    self.parse_line(text)
+                    if text.startswith(">") or text.endswith("stopped."):
+                        break
+            elif time.monotonic() - last_rx > self.CMD_QUIET_MS / 1000.0:
+                break
+            time.sleep(0.005)
+        with self._cmd_lock:
+            if self._cmd_result:
+                self._cmd_result["done"] = True
+
+    # ---------------- core loop helpers ----------------
     def snapshot(self) -> dict[str, Any]:
         with self.lock:
             return copy.deepcopy(self.state.as_json())
@@ -431,7 +554,9 @@ class Dashboard:
 
         def mutate(s: SensorState) -> None:
             s.note(line)
-            if line.startswith("STAGE"):
+            if line.startswith("STAGE="):
+                s.stage = line.split("=", 1)[1].split()[0]
+            elif line.startswith("STAGE"):
                 s.stage = line.split()[0]
             if line.startswith("MPU_BUS_FOUND="):
                 s.mpu_ok = True
@@ -447,6 +572,9 @@ class Dashboard:
                 s.reed = line.split("=", 1)[1].split()[0]
             if line.startswith("CHAIN="):
                 s.chain = line.split("=", 1)[1].split()[0]
+                m = re.search(r"\bSD=(\S+)", line)
+                if m:
+                    s.sd = m.group(1)
             if line.startswith("MOTION_CLASS="):
                 m = re.search(r"MOTION_CLASS=(\S+)(?:\s+DELTA_MG=(\d+))?", line)
                 if m:
@@ -552,6 +680,12 @@ class Dashboard:
                     link.rts = False
                     self.update(lambda s: setattr(s, "connected", True))
                     while True:
+                        # One command at a time, executed on this thread so the
+                        # reply is captured instead of racing the reader loop.
+                        with self._cmd_lock:
+                            pending, self._pending_cmd = self._pending_cmd, None
+                        if pending:
+                            self._run_command(link, pending)
                         text = link.readline().decode("utf-8", errors="replace").strip()
                         if text:
                             self.parse_line(text)
@@ -578,6 +712,19 @@ class Dashboard:
             self.update(lambda s: setattr(s, "rtc_valid", True))
             self.update(lambda s: setattr(s, "reed", "CLOSED"))
             self.update(lambda s: setattr(s, "light", "DARK"))
+            # Synthetic custody telemetry so the portal UI/ tests exercise every
+            # card without hardware (mirrors the firmware emitTelemetry block).
+            self.parse_line("STAGE=SEALED HOLD=NONE CUSTODIAN=A SEQ=7")
+            self.parse_line("REED=CLOSED LID=1")
+            self.parse_line("CHAIN=OK SD=OK")
+            self.parse_line("SWITCH_MASK=1111 SW1=1 SW2=1 SW3=1 SW4=1")
+            self.parse_line("SD_STATUS=OK")
+            self.parse_line("LEDS GREEN=1 RED=0")
+            self.parse_line("RTC_STATUS=TICKING VALID=1")
+            self.parse_line("LDR_MV=33 SPAN=1486 LIGHT=OK")
+            stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            self.parse_line(f"CUSTODY_RTC_TIME={stamp} VALID=1 MOTION=STABLE "
+                            f"LIGHT=OK REED=CLOSED CHAIN=OK MASK=1111 DELTA_MG=3")
             self.parse_line(f"MPU_ACCEL_MG={x},{y},{z} UP_MS={up_ms}")
             if self.state.gyro_cal_ready:
                 # After zeroing, command +12 deg/s about body Z (demo only).
@@ -597,6 +744,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(self.dashboard.snapshot())
         elif self.path == "/api/log":
             self.send_json({"log": self.dashboard.snapshot()["log"]})
+        elif self.path.startswith("/api/command/result"):
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            params = dict(part.split("=", 1) for part in query.split("&") if "=" in part)
+            try:
+                result_id = int(params.get("id", "0"))
+            except ValueError:
+                result_id = 0
+            result = self.dashboard.poll_command(result_id)
+            if result is None:
+                self.send_json({"ok": False, "error": "unknown command id"})
+            else:
+                self.send_json({"ok": True, **result})
         elif self.path in ("/", "/index.html"):
             self.send_file(STATIC / "index.html", "text/html; charset=utf-8")
         elif self.path == "/favicon.ico":
@@ -609,6 +768,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/calibrate":
             self.dashboard.calibrate_gyro()
             self.send_json(self.dashboard.snapshot())
+        elif self.path == "/api/command":
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            except json.JSONDecodeError:
+                body = {}
+            outcome = self.dashboard.submit_command(str(body.get("command", "")))
+            self.send_json(outcome)
         else:
             self.send_error(404)
 
@@ -644,7 +811,7 @@ def main() -> None:
     parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
 
-    dashboard = Dashboard(args.port)
+    dashboard = Dashboard(args.port, demo=args.demo)
     Handler.dashboard = dashboard
     if args.demo:
         worker = threading.Thread(target=dashboard.demo_loop, daemon=True)

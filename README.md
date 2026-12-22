@@ -25,7 +25,8 @@ shows the live serial state.
 | Enclosure (design, geometry, assembly) | `REPORT.docx`, section 5, and `images/` (three-part hinged box with floor locating rails and rear USB-C service port) |
 | Firmware (sensing, sensor fusion, custody state machine, hash chain) | `firmware/main.cpp` |
 | Offline verifier (integrity and rollback check) | `verify.py` |
-| Host dashboard (live serial view) | `dashboard.py`, `static/index.html` |
+| Host dashboard + ESP command portal | `dashboard.py`, `static/index.html` |
+| Tests (chain integrity + browser E2E) | `tests/test_verify_chain.py`, `tests/e2e/` |
 | Licence | `LICENSE` (MIT) |
 
 ## How everything works together
@@ -72,6 +73,13 @@ shows the live serial state.
    RTC time, keypad, IMU identity, SD/LED status and orientation (roll/pitch from gravity when
    static, relative gyro yaw — not a compass heading). It is a bench tool, not part of the evidence
    chain.
+
+6. **ESP command portal.** The dashboard UI includes a whitelisted command console
+   (`POST /api/command`): the browser can send `STATUS`, `PINS`, `HEALTH`, `I2CSCAN`,
+   `LDR DARK/LIGHT/APPLY/STATUS`, `ANCHORJSON`, keypad tests and `TIME <epoch>` (RTC sync from the
+   host clock). The firmware holds routine telemetry for 1.5 s while a command is served so the
+   reply arrives as a clean block; telemetry-formatted lines are filtered from replies. Flash,
+   reset and file-write commands are not accepted over the portal.
 
 ## Hardware Pin Map
 
@@ -130,11 +138,10 @@ shows the live serial state.
 | `HEALTH` | One-line health: REED, LDR_MV, LDR_CAL, RTC, MPU, SD, KEYPAD, EVIDENCE_MASK, LOG |
 | `ANCHORJSON` | Print `{"seq":N,"entry_hash":"..."}` for `verify.py --anchor-json` |
 | `EXPORT` | Stream entire `custody.csv` to serial (for capture) |
-| `KPTEST` | Diagnostic: drive each row, print all 4 column readings |
-| `KPTEST2` | Transpose: drive columns, read rows |
-| `KPTEST3` | Monitor all 8 keypad GPIOs as INPUT_PULLUP |
-| `KPTEST4` | Diagnostic style (stage06): drive rows LOW, read cols with debounce |
-| `KPTEST5` | Transpose of KPTEST4: drive cols LOW, read rows |
+| `KPTEST`–`KPTEST5` | Keypad matrix diagnostics (row/col drive-read maps, 8-pin monitor) |
+| *(telemetry)* | Every 500 ms the firmware streams `STAGE=`, `REED=`, `CHAIN=`, `MOTION_CLASS=`, `LDR_MV=`, `SWITCH_MASK=`, `LEDS`, `RTC_STATUS=` and `CUSTODY_RTC_TIME=` lines — these are what the dashboard fuses |
+
+**Portal whitelist:** the browser may send `STATUS`, `PINS`, `MPU`, `HEALTH`, `I2CSCAN`, `ANCHORJSON`, `LDR DARK/LIGHT/APPLY/STATUS`, `KPTEST…` and `TIME <epoch>`. Everything else is rejected with `command not allowed`.
 
 ### LDR Calibration Procedure
 1. Close lid in darkness → send `LDR DARK`
@@ -243,6 +250,26 @@ python verify.py custody.csv --key-hex <64 hex characters> --anchor-json anchor.
 - Entry hash recomputation (`SHA256("DFIS2|" + prefix)`)
 - HMAC verification (if key provided)
 - Anchor match (if provided) — detects rollback/truncation
+
+## Tests
+
+```powershell
+# 1. Chain-integrity tests (no hardware): valid chain, HMAC, tamper, delete,
+#    truncate, fork, reorder, empty log — 10 cases against verify.py.
+python tests/test_verify_chain.py
+
+# 2. Browser E2E (dashboard must be running on :8765; use --demo for hardware-free run)
+python dashboard.py --demo --http 8765      # terminal 1
+npx playwright test                          # terminal 2 (runs tests/e2e/*.spec.ts)
+npx playwright show-report                   # HTML report
+```
+
+- `tests/test_verify_chain.py` — pins the host verifier to the firmware hash contract
+  (`SHA256("DFIS2|" + first 16 fields)`, genesis seed, HMAC over the entry-hash hex).
+- `tests/e2e/portal.spec.ts` — command portal UI, whitelist rejection, demo telemetry
+  (stage pill, evidence mask, RTC card).
+- `tests/e2e/dashboard.spec.ts` — dashboard structure, live connection, sensor cards,
+  gyro re-zero, custody stage, log auto-scroll, orientation cube, console errors, API health.
 
 ## Repository Layout
 
